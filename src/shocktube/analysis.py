@@ -50,7 +50,7 @@ def cells_in_transition(q, x, window, q_a, q_b, lo=0.05, hi=0.95):
 
 
 def sod_resolution(result, case):
-    """Cells across the shock (measured in p) and the contact (measured in rho)  (spec §6.4).
+    """Cells across the shock (measured in p) and the contact (measured in rho).
 
     Shock: p between 5% and 95% of the jump p* -> p_R, in the window from the
     contact/shock midpoint to x = 1 (p is continuous across the contact).

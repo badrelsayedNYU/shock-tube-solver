@@ -1,4 +1,4 @@
-"""Scheme comparison on Sod at N = 400 (spec §6.3, §6.4).
+"""Scheme comparison on Sod at N = 400.
 
 For every flux x limiter: L1(rho) error, runtime (median of repeated runs), and the
 number of cells across the shock and the contact (see analysis.sod_resolution).

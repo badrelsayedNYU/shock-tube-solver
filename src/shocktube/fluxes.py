@@ -10,7 +10,7 @@ from shocktube.gas import GAMMA, physical_flux, prim_to_cons, sound_speed, total
 
 
 def rusanov(WL, WR, gamma=GAMMA):
-    """Rusanov / local Lax-Friedrichs flux  (spec §3.2a; Toro §10.5.1).
+    """Rusanov / local Lax-Friedrichs flux  (Toro §10.5.1).
 
     F = 1/2 (F_L + F_R) - 1/2 S_max (U_R - U_L),
     S_max = max(|u_L| + a_L, |u_R| + a_R).
@@ -24,7 +24,7 @@ def rusanov(WL, WR, gamma=GAMMA):
 
 
 def roe_averages(WL, WR, gamma=GAMMA):
-    """Roe-averaged velocity, enthalpy and sound speed  (spec §3.2b; Toro §11.2).
+    """Roe-averaged velocity, enthalpy and sound speed  (Toro §11.2).
 
     With w_K = sqrt(rho_K):
       u~ = (w_L u_L + w_R u_R)/(w_L + w_R)
@@ -40,7 +40,7 @@ def roe_averages(WL, WR, gamma=GAMMA):
 
 
 def harten_fix(lam, delta):
-    """Harten entropy fix  (spec §3.2b; Toro §11.4.2).
+    """Harten entropy fix  (Toro §11.4.2).
 
     |lambda| -> (lambda^2 + delta^2)/(2 delta)  where |lambda| < delta; otherwise |lambda|.
     """
@@ -49,7 +49,7 @@ def harten_fix(lam, delta):
 
 
 def roe(WL, WR, gamma=GAMMA, entropy_fix=True, delta_factor=0.1):
-    """Roe flux with optional Harten entropy fix  (spec §3.2b; Toro ch. 11).
+    """Roe flux with optional Harten entropy fix  (Toro ch. 11).
 
     Eigenvalues  lambda_1 = u~ - a~,  lambda_2 = u~,  lambda_3 = u~ + a~
     Eigenvectors r_1 = [1, u~ - a~, H~ - u~ a~],  r_2 = [1, u~, u~^2/2],
@@ -94,7 +94,7 @@ def roe_nofix(WL, WR, gamma=GAMMA):
 
 
 def hllc(WL, WR, gamma=GAMMA):
-    """HLLC flux  (spec §3.2c; Toro ch. 10).
+    """HLLC flux  (Toro ch. 10).
 
     Einfeldt wave speeds: S_L = min(u_L - a_L, u~ - a~),  S_R = max(u_R + a_R, u~ + a~)
     S* = [p_R - p_L + rho_L u_L (S_L - u_L) - rho_R u_R (S_R - u_R)]

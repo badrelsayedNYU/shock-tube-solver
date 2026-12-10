@@ -1,4 +1,4 @@
-"""Grid convergence study (spec §6.2).
+"""Grid convergence study.
 
 Left panel: L1(rho) vs. N on Sod for N = 50 ... 1600.
 Right panel: the same schemes on a smooth periodic density wave, where the formal

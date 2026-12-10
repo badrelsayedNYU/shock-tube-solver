@@ -1,4 +1,4 @@
-"""MUSCL reconstruction, limiters and positivity fallback (spec §3.3)."""
+"""MUSCL reconstruction, limiters and positivity fallback."""
 
 import numpy as np
 import pytest

@@ -1,4 +1,4 @@
-"""Riemann-problem test cases (spec §5). All use gamma = 1.4 on x in [0, 1]."""
+"""Riemann-problem test cases. All use gamma = 1.4 on x in [0, 1]."""
 
 from dataclasses import dataclass
 
