@@ -1,4 +1,4 @@
-"""Flux consistency: flux(W, W) == F(W) for every numerical flux (spec §7)."""
+"""Flux consistency: flux(W, W) == F(W) for every numerical flux."""
 
 import numpy as np
 import pytest

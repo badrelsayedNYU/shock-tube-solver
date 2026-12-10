@@ -9,7 +9,7 @@ from shocktube.gas import GAMMA, sound_speed
 
 
 def pressure_function(p, rho_K, p_K, a_K, gamma=GAMMA):
-    """Wave function f_K(p) and its derivative f_K'(p) for side K = L or R  (spec §4; Toro §4.2-4.3).
+    """Wave function f_K(p) and its derivative f_K'(p) for side K = L or R  (Toro §4.2-4.3).
 
     Shock (p > p_K):         f_K = (p - p_K) * sqrt(A_K / (p + B_K)),
                              A_K = 2/((gamma+1) rho_K),  B_K = (gamma-1)/(gamma+1) p_K
@@ -47,7 +47,7 @@ def two_rarefaction_guess(WL, WR, gamma=GAMMA):
 
 
 def star_state(WL, WR, gamma=GAMMA, tol=1e-8, max_iter=100):
-    """Solve f(p) = f_L(p) + f_R(p) + (u_R - u_L) = 0 for p*, then get u*  (spec §4; Toro §4.3).
+    """Solve f(p) = f_L(p) + f_R(p) + (u_R - u_L) = 0 for p*, then get u*  (Toro §4.3).
 
     Newton iteration from the two-rarefaction guess, stopped when the relative pressure
     change 2|p_new - p_old|/(p_new + p_old) < tol (Toro §4.3.1).

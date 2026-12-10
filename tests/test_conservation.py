@@ -1,4 +1,4 @@
-"""Discrete conservation of mass, momentum and energy (spec §7).
+"""Discrete conservation of mass, momentum and energy.
 
 (1) Periodic boundaries: the system is closed, so the totals sum_i U_i dx must stay
     constant to round-off.
@@ -32,7 +32,7 @@ SCHEMES = [("rusanov", "none"), ("hllc", "vanleer"), ("roe", "superbee")]
 @pytest.mark.parametrize("name", ["sod", "123", "blast", "modsod"])
 def test_periodic_totals_constant(name, flux, limiter):
     if name == "123" and flux == "roe":
-        pytest.skip("Roe loses positivity on the 123 problem (spec §6.5b)")
+        pytest.skip("Roe loses positivity on the 123 problem")
     res = solve(CASES[name], N=200, flux=flux, limiter=limiter, bc="periodic")
     drift = totals(res.U, res.dx) - totals(res.U0, res.dx)
     assert np.all(np.abs(drift) <= roundoff_tol(res)), f"drift = {drift}"

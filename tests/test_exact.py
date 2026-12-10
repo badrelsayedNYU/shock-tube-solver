@@ -1,4 +1,4 @@
-"""Exact Riemann solver tests (spec §4; reference values from Toro Table 4.3)."""
+"""Exact Riemann solver tests (reference values from Toro Table 4.3)."""
 
 import numpy as np
 import pytest
@@ -8,7 +8,7 @@ from shocktube.exact import sample, star_state
 from shocktube.gas import GAMMA, cons_to_prim, physical_flux, prim_to_cons, sound_speed
 
 
-# ---- star-state values required by the spec (§4) ----
+# ---- star-state reference values (Toro, Table 4.3) ----
 
 def test_sod_star_state():
     case = CASES["sod"]

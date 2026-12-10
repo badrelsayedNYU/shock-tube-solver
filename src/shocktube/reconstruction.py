@@ -1,4 +1,4 @@
-"""MUSCL reconstruction of primitive variables with slope limiters (spec §3.3; Toro ch. 13-14)."""
+"""MUSCL reconstruction of primitive variables with slope limiters (Toro ch. 13-14)."""
 
 import numpy as np
 
@@ -40,7 +40,7 @@ def get_limiter(name):
 
 
 def limited_slopes(W, phi):
-    """Limited slopes Delta_i = phi(r_i) (W_i - W_{i-1}),  r_i = (W_{i+1} - W_i)/(W_i - W_{i-1})  (spec §3.3).
+    """Limited slopes Delta_i = phi(r_i) (W_i - W_{i-1}),  r_i = (W_{i+1} - W_i)/(W_i - W_{i-1}).
 
     W has shape (3, M); slopes are returned for the interior cells 1..M-2, shape (3, M-2).
     Divide-by-zero guard: where W_i - W_{i-1} = 0 the slope is phi * 0 = 0 anyway, so r
@@ -54,7 +54,7 @@ def limited_slopes(W, phi):
 
 
 def positivity_fallback(W, slopes):
-    """Zero all slopes of any cell whose reconstructed rho or p is <= 0 at either face  (spec §3.3).
+    """Zero all slopes of any cell whose reconstructed rho or p is <= 0 at either face.
 
     W, slopes: shape (3, M) for the same cells. Returns (slopes, n_fallback_cells).
     """

@@ -1,4 +1,4 @@
-"""Finite-volume solver for the 1D Euler equations (spec §3.1).
+"""Finite-volume solver for the 1D Euler equations.
 
 Uniform cell-centered grid on [0, 1] with NG ghost cells per side. The semi-discrete
 operator is L(U)_i = -(F_{i+1/2} - F_{i-1/2}) / dx with MUSCL face states; forward Euler
@@ -78,7 +78,7 @@ def check_positivity(U, x, t, gamma=GAMMA, stage=""):
 
 
 def spatial_operator(U, dx, flux, bc, phi, gamma=GAMMA, flux_kwargs=None):
-    """Semi-discrete operator L(U)_i = -(F_{i+1/2} - F_{i-1/2})/dx  (spec §3.1; Toro §6.2, §13.4).
+    """Semi-discrete operator L(U)_i = -(F_{i+1/2} - F_{i-1/2})/dx  (Toro §6.2, §13.4).
 
     Face states come from MUSCL reconstruction of the primitive variables with limiter
     phi (phi = 0 gives the first-order, piecewise-constant face states).
@@ -93,7 +93,7 @@ def spatial_operator(U, dx, flux, bc, phi, gamma=GAMMA, flux_kwargs=None):
 
 
 def cfl_time_step(U, dx, cfl, gamma=GAMMA):
-    """dt = C dx / max_i(|u_i| + a_i)  (spec §3.1; Toro §6.3.2)."""
+    """dt = C dx / max_i(|u_i| + a_i)  (Toro §6.3.2)."""
     rho, u, p = cons_to_prim(U, gamma)
     return cfl * dx / np.max(np.abs(u) + sound_speed(rho, p, gamma))
 
@@ -101,7 +101,7 @@ def cfl_time_step(U, dx, cfl, gamma=GAMMA):
 # Shu-Osher form of the integrators: stage k computes
 #   U^(k) = a_k U^n + b_k (U^(k-1) + dt L(U^(k-1))),  U^(0) = U^n.
 # The boundary flux of stage k enters the budget with the same overall weight that
-# L(U^(k-1)) has in U^{n+1}  (spec §7, conservation test).
+# L(U^(k-1)) has in U^{n+1}  (see the conservation test).
 INTEGRATORS = {
     "euler": {"stages": [(0.0, 1.0)], "flux_weights": [1.0]},
     # SSP-RK2 (Heun): U1 = U + dt L(U);  U^{n+1} = 1/2 U + 1/2 (U1 + dt L(U1))  (Gottlieb & Shu 1998)
@@ -111,7 +111,7 @@ INTEGRATORS = {
 
 def solve(case, N=400, flux="rusanov", limiter="none", time_integrator=None, cfl=None,
           bc="transmissive", t_end=None, flux_kwargs=None, W_init=None):
-    """Run a case to t_end  (spec §3).
+    """Run a case to t_end.
 
     limiter "none" defaults to forward Euler with CFL 0.8; any other limiter defaults
     to SSP-RK2 with CFL 0.5. The last step is clipped to land on t_end. Positivity is
