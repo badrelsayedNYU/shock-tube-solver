@@ -6,7 +6,8 @@ line art at 600 dpi, uniform lettering across figures, SI or dual units, and no 
 figure that repeats the caption. Colour rules, which AIAA leaves open, follow the Okabe-Ito
 colour-blind-safe palette for lines and perceptually uniform colormaps (viridis, cividis, RdBu)
 for one-sided fields; Mach-type fields use the "sonic split" map (mach_split) with the sonic line
-drawn as a key iso-line (KEY_LINE); jet, rainbow, hsv and turbo are refused.
+drawn as a key iso-line (KEY_LINE), or turbo where the split hides detail (blunt bodies);
+jet, rainbow and hsv are refused.
 
 Usage
 -----
@@ -55,7 +56,10 @@ GREY = "#6E6E6E"                 # secondary annotations
 CMAP_SEQUENTIAL = "viridis"
 CMAP_SEQUENTIAL_CVD = "cividis"
 CMAP_DIVERGING = "RdBu_r"
-FORBIDDEN_CMAPS = {"jet", "rainbow", "hsv", "gist_rainbow", "turbo", "nipy_spectral", "gist_ncar"}
+FORBIDDEN_CMAPS = {"jet", "rainbow", "hsv", "gist_rainbow", "nipy_spectral", "gist_ncar"}
+# turbo is allowed for Mach fields where the sonic split hides detail (e.g. blunt bodies with a
+# fast free stream). Draw the sonic line in white on a black casing over it: turbo is cyan near M = 1.
+KEY_LINE_TURBO = "white"
 
 
 @dataclass(frozen=True)

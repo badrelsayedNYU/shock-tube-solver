@@ -119,15 +119,16 @@ def make_figures():
 def draw_mach_field(ax, c):
     """Mach-number field at M = 4 with sonic line, Billig shock and the cylinder. Returns the mappable.
 
-    Colormap: the house "sonic split" map. Subsonic flow is blue, supersonic flow cream to peach,
-    with a hard break at M = 1, so the subsonic pocket behind the shock reads at a glance; the free
-    stream sits at the calm peach end so the eye goes to the shock layer.
+    Colormap: turbo. With a Mach 4 free stream the house sonic-split map leaves the shock layer in
+    one pale band, so this figure uses turbo, which spreads 0 to 4 over many distinct hues. The sonic
+    line is white on a black casing because turbo itself is cyan near M = 1.
     """
     import house_style as hs
 
     s = hs.current().line_scale
     xc, yc, mach = c["xc_M4"], c["yc_M4"], c["mach_M4"]
-    cmap, norm = hs.mach_split(4.04, free_stream=4.0)
+    from matplotlib.colors import Normalize
+    cmap, norm = hs.cmap("turbo"), Normalize(0.0, 4.04)
     # Upstream of the outer (inflow) boundary the flow is the undisturbed free stream, so the axes
     # background takes the free-stream colour instead of leaving blank corners outside the grid arc.
     ax.set_facecolor(cmap(norm(4.0)))
@@ -138,7 +139,7 @@ def draw_mach_field(ax, c):
     from scipy.ndimage import gaussian_filter, zoom
     mf = gaussian_filter(zoom(mach, 4, order=1), 2.0, mode="nearest")
     xf, yf = zoom(xc, 4, order=1), zoom(yc, 4, order=1)
-    cs = ax.contour(xf, yf, mf, levels=[1.0], colors=hs.KEY_LINE, linewidths=1.2 * s)
+    cs = ax.contour(xf, yf, mf, levels=[1.0], colors=hs.KEY_LINE_TURBO, linewidths=1.2 * s)
     cs.set_path_effects(hs.key_line(1.2 * s))
     yy = np.linspace(-3, 3, 200)
     ax.plot(b.billig_shock_shape(4.0, yy), yy, color="black", ls=(0, (4, 2)), lw=1.2 * s,
@@ -149,7 +150,7 @@ def draw_mach_field(ax, c):
     xs, ys = xc.flat[j], yc.flat[j]
     ax.annotate("$M$ = 1", xy=(xs, ys), xytext=(-3.05, 2.05), ha="left", va="center",
                 fontweight="bold",
-                bbox=dict(boxstyle="round,pad=0.25", fc="white", ec=hs.KEY_LINE, lw=1.4 * s),
+                bbox=dict(boxstyle="round,pad=0.25", fc="white", ec="black", lw=1.4 * s),
                 arrowprops=dict(arrowstyle="-|>", color="black", lw=0.8 * s,
                                 shrinkA=2, shrinkB=1, mutation_scale=8 * s))
     ax.set_aspect("equal")
@@ -158,7 +159,7 @@ def draw_mach_field(ax, c):
     ax.grid(False)
     ax.set_xlabel("$x/R$")
     ax.set_ylabel("$y/R$")
-    ax.legend(loc="lower left", framealpha=0.0, borderaxespad=0.4)
+    ax.legend(loc="lower left", frameon=True, framealpha=0.92, facecolor="white", edgecolor="0.3", borderaxespad=0.4)
     return m
 
 

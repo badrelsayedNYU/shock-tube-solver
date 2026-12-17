@@ -1454,7 +1454,7 @@ self.onmessage = e => {
       p = "At low Mach number the bow shock is weak enough that HLLC usually behaves. Try Mach 6 to see it fail.";
     } else {
       h = `Bow shock on a cylinder at Mach ${S.M}`;
-      p = "A detached bow shock stands ahead of the nose. Inside the cyan sonic line (labelled M = 1) the flow is subsonic; around the shoulders it accelerates back to supersonic. The dashed line is Billig's empirical shock shape.";
+      p = "A detached bow shock stands ahead of the nose. Inside the white sonic line (labelled M = 1) the flow is subsonic; around the shoulders it accelerates back to supersonic. The dashed line is Billig's empirical shock shape.";
     }
     note.querySelector("h2").textContent = h; note.querySelector("p").textContent = p;
     note.classList.toggle("warn", warn);
@@ -1495,27 +1495,21 @@ self.onmessage = e => {
     return out;
   }
   const lab = v => (Math.abs(v) < 1e-9 ? "0" : +v.toFixed(2) + "");
-  // House "sonic split" map (same as house_style.mach_split and figures/blunt_mach_M4.png): subsonic
-  // blue (navy at rest, light blue just below M = 1), supersonic cream just above M = 1 rising to the
-  // same calm peach free stream in every figure. The hard break at M = 1 shows the subsonic pocket at a glance.
-  const hex = h => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16));
-  const SPLIT_SUB = ["#08306B", "#2F7EBC", "#A9D0EA"].map(hex), SPLIT_SUP = ["#FFF1C9", "#F6B48A", "#A50F15"].map(hex), SPLIT_TOP = hex("#F6B48A");
-  function splitStops(vmax, Minf) {
-    const t = 1 / vmax, sub = [[0, SPLIT_SUB[0]], [0.6 * t, SPLIT_SUB[1]], [t - 1e-6, SPLIT_SUB[2]]];
-    const sup = Minf >= vmax * 0.95 ? [[t, SPLIT_SUP[0]], [1, SPLIT_TOP]]
-      : [[t, SPLIT_SUP[0]], [Minf / vmax, SPLIT_SUP[1]], [1, SPLIT_SUP[2]]];
-    return sub.concat(sup);
+  // Turbo colour map (Google, 2019; polynomial fit by A. Mikhailov), same as figures/blunt_mach_M4.png.
+  // With a Mach 4 free stream it separates the shock layer far better than the house sonic-split map.
+  function turboRGB(t) {
+    t = Math.min(1, Math.max(0, t));
+    const r = 0.13572138 + t * (4.61539260 + t * (-42.66032258 + t * (132.13108234 + t * (-152.94239396 + t * 59.28637943))));
+    const g = 0.09140261 + t * (2.19418839 + t * (4.84296658 + t * (-14.18503333 + t * (4.27729857 + t * 2.82956604))));
+    const b = 0.10667330 + t * (12.64194608 + t * (-60.58204836 + t * (110.36276771 + t * (-89.90310912 + t * 27.34824973))));
+    return [r, g, b].map(v => Math.round(255 * Math.min(1, Math.max(0, v))));
   }
-  let _lut = null, _lutKey = "";
-  function splitLUT(vmax, Minf) {           // 1024 entries over [0, vmax]
-    const key = vmax + "|" + Minf; if (key === _lutKey) return _lut;
-    const S = splitStops(vmax, Minf), L = new Uint8ClampedArray(1024 * 3);
-    for (let k = 0; k < 1024; k++) {
-      const x = k / 1023; let i = 0; while (i < S.length - 2 && x > S[i + 1][0]) i++;
-      const [x0, a] = S[i], [x1, b] = S[i + 1], f = Math.min(1, Math.max(0, (x - x0) / (x1 - x0 || 1)));
-      for (let c = 0; c < 3; c++) L[3 * k + c] = Math.round(a[c] + f * (b[c] - a[c]));
-    }
-    _lut = L; _lutKey = key; return L;
+  let _lut = null;
+  function splitLUT() {                      // 1024 entries over [0, vmax]
+    if (_lut) return _lut;
+    const L = new Uint8ClampedArray(1024 * 3);
+    for (let k = 0; k < 1024; k++) { const c = turboRGB(k / 1023); L[3 * k] = c[0]; L[3 * k + 1] = c[1]; L[3 * k + 2] = c[2]; }
+    return (_lut = L);
   }
 
   function current() {
@@ -1524,8 +1518,8 @@ self.onmessage = e => {
     return null;
   }
 
-  // sonic-line style: bright cyan core with a dark casing, readable on both ends of the colour map
-  const SONIC = { line: "#2EE6FF", casing: "#000000" };
+  // sonic-line style: white core with a dark casing (turbo is cyan near M = 1)
+  const SONIC = { line: "#FFFFFF", casing: "#000000" };   // white: turbo is cyan near M = 1
   const centres = g => {
     if (!g._rc) {
       g._rc = new Float64Array(g.Ni); for (let i = 0; i < g.Ni; i++) g._rc[i] = 0.5 * (g.r[i] + g.r[i + 1]);
@@ -1580,7 +1574,7 @@ self.onmessage = e => {
     if (fieldCanvas.width !== W || fieldCanvas.height !== H) { fieldCanvas.width = W; fieldCanvas.height = H; }
     const fctx = fieldCanvas.getContext("2d"), img = fctx.createImageData(W, H), d = img.data;
     const [rc, tc] = centres(g), rO = g.r[g.Ni], tm = -g.th[0], dth = (2 * tm) / g.Nj;
-    const k = 1 / (s * dpr), rs = mach ? shockRadii(g, mach, Minf) : null, LUT = splitLUT(vmax, Minf);
+    const k = 1 / (s * dpr), rs = mach ? shockRadii(g, mach, Minf) : null, LUT = splitLUT();
     for (let py = 0; py < H; py++) {
       const y = y1 - (py + 0.5) * k;
       for (let px = 0; px < W; px++) {
@@ -1705,7 +1699,7 @@ self.onmessage = e => {
     });
     // colorbar
     const cbx = Math.min(w - 44, X(x1) + 16), cby = m.t + 10, cbh = Math.min(ph - 20, 300), cbw = 12;
-    const CL = splitLUT(vmax, M);
+    const CL = splitLUT();
     for (let k = 0; k < cbh; k++) { const q = 3 * Math.round(1023 * (1 - k / cbh)); ctx.fillStyle = `rgb(${CL[q]},${CL[q + 1]},${CL[q + 2]})`; ctx.fillRect(cbx, cby + k, cbw, 1.2); }
     { const y1c = Math.round(cby + cbh * (1 - 1 / vmax)) + 0.5; ctx.strokeStyle = SONIC.casing; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(cbx - 2, y1c); ctx.lineTo(cbx + cbw + 2, y1c); ctx.stroke(); ctx.strokeStyle = SONIC.line; ctx.lineWidth = 2; ctx.stroke(); ctx.lineWidth = 1; }
     ctx.strokeStyle = C.rule; ctx.strokeRect(cbx + 0.5, cby + 0.5, cbw, cbh);
