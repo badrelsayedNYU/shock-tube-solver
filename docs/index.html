@@ -1496,13 +1496,13 @@ self.onmessage = e => {
   }
   const lab = v => (Math.abs(v) < 1e-9 ? "0" : +v.toFixed(2) + "");
   // House "sonic split" map (same as house_style.mach_split and figures/blunt_mach_M4.png): subsonic
-  // blue (navy at rest, light blue just below M = 1), supersonic cream just above M = 1 rising to a
-  // calm peach/salmon free stream. The hard break at M = 1 shows the subsonic pocket at a glance.
+  // blue (navy at rest, light blue just below M = 1), supersonic cream just above M = 1 rising to the
+  // same calm peach free stream in every figure. The hard break at M = 1 shows the subsonic pocket at a glance.
   const hex = h => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16));
-  const SPLIT_SUB = ["#08306B", "#2F7EBC", "#A9D0EA"].map(hex), SPLIT_SUP = ["#FFF1C9", "#F6B48A", "#A50F15"].map(hex), SPLIT_TOP = hex("#EFA283");
+  const SPLIT_SUB = ["#08306B", "#2F7EBC", "#A9D0EA"].map(hex), SPLIT_SUP = ["#FFF1C9", "#F6B48A", "#A50F15"].map(hex), SPLIT_TOP = hex("#F6B48A");
   function splitStops(vmax, Minf) {
     const t = 1 / vmax, sub = [[0, SPLIT_SUB[0]], [0.6 * t, SPLIT_SUB[1]], [t - 1e-6, SPLIT_SUB[2]]];
-    const sup = Minf >= vmax * 0.95 ? [[t, SPLIT_SUP[0]], [0.5 * (t + 1), SPLIT_SUP[1]], [1, SPLIT_TOP]]
+    const sup = Minf >= vmax * 0.95 ? [[t, SPLIT_SUP[0]], [1, SPLIT_TOP]]
       : [[t, SPLIT_SUP[0]], [Minf / vmax, SPLIT_SUP[1]], [1, SPLIT_SUP[2]]];
     return sub.concat(sup);
   }
