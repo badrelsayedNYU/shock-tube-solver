@@ -1,0 +1,26 @@
+Fluent 2026 R1 Student, laminar M4 cylinder, Re_D 1000 (in progress)
+Reference: area 0.01 m2 (D x 1 m), rho 1.2108e-3 kg/m3, U 1189.26 m/s, q 856.25 Pa
+
+Drag along +x, per metre span
+  force [N]:   pressure 11.206247  viscous 1.125935  total 12.332182
+  Cd:          pressure 1.308772  viscous 0.131497  total 1.440270
+
+Iterations: 9000 (1-200 1st order CFL 1, 201-500 CFL 2, 501-2000 CFL 5; 2001-5000 2nd order CFL 5; 5001-9000 2nd order CFL 10)
+  Cd at iteration 2000: 1.473505
+  Cd at iteration 5000: 1.440796
+  Cd at iteration 7000: 1.440316
+  Cd at iteration 8000: 1.440284
+  Cd at iteration 9000: 1.440270
+  Cd range over the last 1000 iterations: 1.440266 to 1.440293
+
+Final scaled residuals (Fluent normalisation, first 5 iterations):
+  continuity  1.475e-05
+  x-velocity  1.196e-06
+  y-velocity  6.862e-06
+  energy      1.416e-05
+  minimum continuity residual reached: 1.317e-05
+
+Derived (scripts in RUN_NOTES.md)
+  stagnation-line shock standoff / R: 0.6183 (pressure midway p_inf to normal-shock p2); 0.6302 (max dp/dx node)
+  separation angle from stagnation point [deg]: upper 158.22, lower 158.22
+  recirculation length behind cylinder / R (rear point x = R to u = 0 on wake axis): 0.5365
