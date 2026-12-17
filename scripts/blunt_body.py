@@ -128,11 +128,18 @@ def draw_mach_field(ax, c):
     s = hs.current().line_scale
     xc, yc, mach = c["xc_M4"], c["yc_M4"], c["mach_M4"]
     cmap, norm = hs.mach_split(4.04, free_stream=4.0)
+    # Upstream of the outer (inflow) boundary the flow is the undisturbed free stream, so the axes
+    # background takes the free-stream colour instead of leaving blank corners outside the grid arc.
+    ax.set_facecolor(cmap(norm(4.0)))
     m = ax.pcolormesh(xc, yc, mach, shading="gouraud", cmap=cmap, norm=norm, rasterized=True)
-    cs = ax.contour(xc, yc, mach, levels=[1.0], colors=hs.KEY_LINE, linewidths=1.2 * s)
+    # Sonic line traced on a 4x bilinear refinement of the cell-centre grid with a half-cell smoothing,
+    # so it is smooth rather than following each cell edge (shifts it by well under one cell); the
+    # plotted field itself is the raw cell data.
+    from scipy.ndimage import gaussian_filter, zoom
+    mf = gaussian_filter(zoom(mach, 4, order=1), 2.0, mode="nearest")
+    xf, yf = zoom(xc, 4, order=1), zoom(yc, 4, order=1)
+    cs = ax.contour(xf, yf, mf, levels=[1.0], colors=hs.KEY_LINE, linewidths=1.2 * s)
     cs.set_path_effects(hs.key_line(1.2 * s))
-    ax.plot([], [], color=hs.KEY_LINE, lw=1.2 * s, path_effects=hs.key_line(1.2 * s),
-            label="Sonic line, $M$ = 1")
     yy = np.linspace(-3, 3, 200)
     ax.plot(b.billig_shock_shape(4.0, yy), yy, color="black", ls=(0, (4, 2)), lw=1.2 * s,
             label="Billig (1967) shock shape", path_effects=hs.halo(2.8 * s, "white"))
@@ -145,9 +152,8 @@ def draw_mach_field(ax, c):
                 bbox=dict(boxstyle="round,pad=0.25", fc="white", ec=hs.KEY_LINE, lw=1.4 * s),
                 arrowprops=dict(arrowstyle="-|>", color="black", lw=0.8 * s,
                                 shrinkA=2, shrinkB=1, mutation_scale=8 * s))
-    ax.text(-3.05, -0.25, "Free stream\n$M_\\infty$ = 4", ha="left", va="center")
     ax.set_aspect("equal")
-    ax.set_xlim(-3.2, 0.2)
+    ax.set_xlim(-3.2, 0.0)
     ax.set_ylim(-3.2, 3.2)
     ax.grid(False)
     ax.set_xlabel("$x/R$")
@@ -193,7 +199,7 @@ def blunt_mach_figure(c, preset, out):
         a3.axis("off")
         a3.text(0.02, 0.95, "Finite-volume Euler solver\nHLL flux + MUSCL (van Leer)\n"
                 f"{int(c['Ni'])} $\\times$ {int(c['Nj'])} cells\n\n"
-                "Cyan line: sonic line (M = 1)\nDashed line: Billig (1967)\nshock-shape correlation",
+                "Dashed line: Billig (1967)\nshock-shape correlation",
                 transform=a3.transAxes, va="top", ha="left", linespacing=1.35,
                 fontsize=hs.current().font_pt - 1)
         fig.suptitle("Mach 4 flow over a cylinder:\n2D Euler solver vs. Billig correlation")
