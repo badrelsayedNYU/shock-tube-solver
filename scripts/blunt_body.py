@@ -119,18 +119,19 @@ def make_figures():
 def draw_mach_field(ax, c):
     """Mach-number field at M = 4 with sonic line, Billig shock and the cylinder. Returns the mappable.
 
-    Colormap: magma (perceptually uniform). Its light end puts the uniform free stream in the
-    background and gives the shock layer, where the physics is, the strongest contrast.
+    Colormap: the house "sonic split" map. Subsonic flow is blue, supersonic flow cream to peach,
+    with a hard break at M = 1, so the subsonic pocket behind the shock reads at a glance; the free
+    stream sits at the calm peach end so the eye goes to the shock layer.
     """
     import house_style as hs
 
     s = hs.current().line_scale
     xc, yc, mach = c["xc_M4"], c["yc_M4"], c["mach_M4"]
-    m = ax.pcolormesh(xc, yc, mach, shading="gouraud", cmap=hs.cmap("magma"), vmin=0.0, vmax=4.04,
-                      rasterized=True)
-    cs = ax.contour(xc, yc, mach, levels=[1.0], colors=hs.KEY_LINE, linewidths=1.6 * s)
-    cs.set_path_effects(hs.key_line(1.6 * s))
-    ax.plot([], [], color=hs.KEY_LINE, lw=1.6 * s, path_effects=hs.key_line(1.6 * s),
+    cmap, norm = hs.mach_split(4.04, free_stream=4.0)
+    m = ax.pcolormesh(xc, yc, mach, shading="gouraud", cmap=cmap, norm=norm, rasterized=True)
+    cs = ax.contour(xc, yc, mach, levels=[1.0], colors=hs.KEY_LINE, linewidths=1.2 * s)
+    cs.set_path_effects(hs.key_line(1.2 * s))
+    ax.plot([], [], color=hs.KEY_LINE, lw=1.2 * s, path_effects=hs.key_line(1.2 * s),
             label="Sonic line, $M$ = 1")
     yy = np.linspace(-3, 3, 200)
     ax.plot(b.billig_shock_shape(4.0, yy), yy, color="black", ls=(0, (4, 2)), lw=1.2 * s,
