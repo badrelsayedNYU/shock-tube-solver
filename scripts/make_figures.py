@@ -1,6 +1,9 @@
 """Regenerate every README figure (figures/) and table (results/).
 
 Usage: python scripts/make_figures.py
+
+Figures use the house style (scripts/house_style.py, scripts/house.mplstyle): web preset for
+the README, plus LinkedIn and slide exports of the headline figure in figures/social/.
 """
 
 from pathlib import Path
@@ -10,20 +13,51 @@ import numpy as np
 
 import comparison
 import convergence
+import house_style as hs
 from shocktube.cases import CASES
 from shocktube.exact import exact_solution
 from shocktube.gas import internal_energy
 from shocktube.solver import PositivityError, solve
 
 FIG_DIR = Path(__file__).resolve().parent.parent / "figures"
+OI = hs.OKABE_ITO
 
-plt.rcParams.update({
-    "font.size": 10,
-    "axes.grid": True,
-    "grid.alpha": 0.3,
-    "savefig.dpi": 200,
-    "savefig.bbox": "tight",
-})
+# One encoding for every 1D figure: the exact solution is a black line; each numerical scheme
+# gets an Okabe-Ito colour and an open marker, so curves stay apart in greyscale too.
+
+
+def exact():
+    """Style of the exact-solution line (scaled to the active preset)."""
+    return dict(color=hs.REFERENCE, lw=1.2 * hs.current().line_scale, label="Exact", zorder=3)
+
+
+FIRST_ORDER = dict(color=OI["vermillion"], marker="o")
+VANLEER = dict(color=OI["blue"], marker="s")
+SUPERBEE = dict(color=OI["green"], marker="^")
+FLUX_STYLE = {
+    "rusanov": dict(color=OI["green"], marker="o"),
+    "hllc": dict(color=OI["purple"], marker="D"),
+    "roe": dict(color=OI["blue"], marker="s"),
+    "roe-nofix": dict(color=OI["vermillion"], marker="o"),
+}
+VAR_LABELS = (hs.axis_label("Density", r"\rho"), hs.axis_label("Velocity", "u"),
+              hs.axis_label("Pressure", "p"), hs.axis_label("Internal energy", "e"))
+X_LABEL = hs.axis_label("Position", "x")
+NONDIM = r"nondimensional, $\gamma$ = %.1f"
+
+
+def points(style, **kw):
+    """Open markers, no connecting line: numerical cell averages."""
+    out = dict(ls="none", mfc="none", ms=hs.current().line_scale * 3.4,
+               mew=hs.current().line_scale * 0.8, zorder=4)
+    out.update(style)
+    out.update(kw)
+    return out
+
+
+def profile_axes(preset="web"):
+    w, h = hs.figsize(preset, 0.72)
+    return plt.subplots(2, 2, figsize=(w, h), sharex=True)
 
 
 def plot_profiles(axes, x, W, gamma, **style):
@@ -34,11 +68,29 @@ def plot_profiles(axes, x, W, gamma, **style):
 
 
 def label_axes(axes):
-    labels = (r"Density $\rho$", r"Velocity $u$", r"Pressure $p$", r"Internal energy $e$")
-    for ax, lab in zip(axes.flat, labels):
+    for ax, lab in zip(axes.flat, VAR_LABELS):
         ax.set_ylabel(lab)
     for ax in axes[-1]:
-        ax.set_xlabel(r"Position $x$")
+        ax.set_xlabel(X_LABEL)
+    for ax in axes.flat:
+        ax.set_xlim(0.0, 1.0)
+
+
+def top_legend(fig, axes, ncol=None):
+    """One legend for the whole figure, above the panels, so no data is covered."""
+    handles, labels = axes.flat[0].get_legend_handles_labels()
+    if ncol is None:
+        ncol = len(labels) if len(labels) <= 3 else 2
+    # Constrained layout does not stack a suptitle above an outside legend, so the figure title
+    # (if the preset draws one) becomes the legend's title: one block above the panels.
+    heading = None
+    if fig._suptitle is not None:
+        heading = fig._suptitle.get_text()
+        fig._suptitle.remove()
+        fig._suptitle = None
+    fig.legend(handles, labels, loc="outside upper center", ncol=ncol, frameon=False,
+               columnspacing=1.4, handletextpad=0.4, title=heading, alignment="center",
+               title_fontproperties={"weight": "bold", "size": hs.current().font_pt + 1})
 
 
 def fig_exact(case_name):
@@ -47,16 +99,12 @@ def fig_exact(case_name):
     x = np.linspace(0.0, 1.0, 4001)
     W = exact_solution(x, case.t_end, case.WL, case.WR, case.x0, case.gamma)
 
-    fig, axes = plt.subplots(2, 2, figsize=(9, 6.5), sharex=True, layout="constrained")
-    plot_profiles(axes, x, W, case.gamma, color="black", lw=1.5, label="Exact")
+    fig, axes = profile_axes()
+    plot_profiles(axes, x, W, case.gamma, **exact())
     label_axes(axes)
-    axes[0, 0].legend(loc="best")
-    fig.suptitle(f"{case.description}: exact solution at $t = {case.t_end}$\n"
-                 r"(nondimensional units, $\gamma = %.1f$)" % case.gamma)
-    out = FIG_DIR / f"exact_{case_name}.png"
-    fig.savefig(out)
-    plt.close(fig)
-    print(f"wrote {out}")
+    hs.title(fig, f"{case.description}: exact solution, $t$ = {case.t_end} "
+                  f"({NONDIM % case.gamma})")
+    hs.save(fig, FIG_DIR / f"exact_{case_name}")
 
 
 def fig_first_order_rusanov_sod():
@@ -65,21 +113,18 @@ def fig_first_order_rusanov_sod():
     x = np.linspace(0.0, 1.0, 4001)
     W = exact_solution(x, case.t_end, case.WL, case.WR, case.x0, case.gamma)
 
-    fig, axes = plt.subplots(2, 2, figsize=(9, 6.5), sharex=True, layout="constrained")
-    plot_profiles(axes, x, W, case.gamma, color="black", lw=1.5, label="Exact")
-    for N, marker, color in ((100, "o", "tab:blue"), (400, ".", "tab:orange")):
+    fig, axes = profile_axes()
+    plot_profiles(axes, x, W, case.gamma, **exact())
+    for N, style in ((100, dict(color=OI["vermillion"], marker="o")),
+                     (400, dict(color=OI["blue"], marker=".", mfc=OI["blue"], ms=2.5))):
         res = solve(case, N=N, flux="rusanov")
-        plot_profiles(axes, res.x, res.W, case.gamma, ls="none", marker=marker, ms=3,
-                      mfc="none" if marker == "o" else color, color=color,
-                      label=f"Rusanov, 1st order, $N = {N}$")
+        plot_profiles(axes, res.x, res.W, case.gamma,
+                      **points(style, label=f"Rusanov, 1st order, $N$ = {N}"))
     label_axes(axes)
-    axes[0, 0].legend(loc="best", fontsize=8)
-    fig.suptitle(f"Sod, $t = {case.t_end}$: first-order Rusanov vs. exact\n"
-                 r"(nondimensional units, $\gamma = %.1f$, CFL = 0.8)" % case.gamma)
-    out = FIG_DIR / "sod_rusanov_first_order.png"
-    fig.savefig(out)
-    plt.close(fig)
-    print(f"wrote {out}")
+    hs.title(fig, f"Sod, $t$ = {case.t_end}: first-order Rusanov vs. exact "
+                  f"(CFL 0.8, {NONDIM % case.gamma})")
+    top_legend(fig, axes)
+    hs.save(fig, FIG_DIR / "sod_rusanov_first_order")
 
 
 def fig_expansion_shock(N=100):
@@ -88,24 +133,27 @@ def fig_expansion_shock(N=100):
     x = np.linspace(0.0, 1.0, 4001)
     W = exact_solution(x, case.t_end, case.WL, case.WR, case.x0, case.gamma)
 
-    fig, axes = plt.subplots(2, 2, figsize=(9, 6.5), sharex=True, layout="constrained")
-    plot_profiles(axes, x, W, case.gamma, color="black", lw=1.5, label="Exact")
-    for flux, marker, color, label in (("roe-nofix", "o", "tab:red", "Roe, no entropy fix"),
-                                       ("roe", "s", "tab:blue", "Roe + Harten fix")):
+    fig, axes = profile_axes()
+    plot_profiles(axes, x, W, case.gamma, **exact())
+    for flux, label in (("roe-nofix", "Roe, no entropy fix"), ("roe", "Roe + Harten fix")):
         res = solve(case, N=N, flux=flux)
-        plot_profiles(axes, res.x, res.W, case.gamma, ls="none", marker=marker, ms=3.5,
-                      mfc="none", color=color, label=f"{label}, $N = {N}$")
+        plot_profiles(axes, res.x, res.W, case.gamma,
+                      **points(FLUX_STYLE[flux], label=f"{label}, $N$ = {N}"))
     for ax in axes.flat:
-        ax.axvline(case.x0, color="gray", ls=":", lw=1)
+        ax.axvline(case.x0, color=hs.GREY, ls=":", lw=0.9, zorder=2)
+    axes[0, 0].plot([], [], color=hs.GREY, ls=":", lw=0.9, label=r"$x_0$ (sonic point, $x/t$ = 0)")
     label_axes(axes)
-    axes[0, 0].legend(loc="best", fontsize=8)
-    fig.suptitle(f"Modified Sod (transonic fan), $t = {case.t_end}$: first-order Roe\n"
-                 r"dotted line: $x_0$, where the sonic point $x/t = 0$ sits"
-                 r" (nondimensional, $\gamma = %.1f$, CFL = 0.8)" % case.gamma)
-    out = FIG_DIR / "roe_expansion_shock_modsod.png"
-    fig.savefig(out)
-    plt.close(fig)
-    print(f"wrote {out}")
+    hs.title(fig, f"Modified Sod (transonic fan), $t$ = {case.t_end}: first-order Roe "
+                  f"(CFL 0.8, {NONDIM % case.gamma})")
+    top_legend(fig, axes)
+    hs.save(fig, FIG_DIR / "roe_expansion_shock_modsod")
+
+
+def failure_box(ax, text, loc=(0.03, 0.97), ha="left", va="top"):
+    ax.text(*loc, text, transform=ax.transAxes, ha=ha, va=va, color=OI["vermillion"],
+            fontsize=hs.current().font_pt - 1.5, zorder=6,
+            bbox=dict(facecolor="white", edgecolor=OI["vermillion"], lw=0.8, alpha=0.95,
+                      boxstyle="square,pad=0.35"))
 
 
 def fig_positivity_123(N=100):
@@ -114,13 +162,11 @@ def fig_positivity_123(N=100):
     x = np.linspace(0.0, 1.0, 4001)
     W = exact_solution(x, case.t_end, case.WL, case.WR, case.x0, case.gamma)
 
-    fig, axes = plt.subplots(2, 2, figsize=(9, 6.5), sharex=True, layout="constrained")
-    plot_profiles(axes, x, W, case.gamma, color="black", lw=1.5, label="Exact")
+    fig, axes = profile_axes()
+    plot_profiles(axes, x, W, case.gamma, **exact())
     failures = []
-    for flux, marker, color, label in (("rusanov", "o", "tab:green", "Rusanov"),
-                                       ("hllc", "s", "tab:purple", "HLLC"),
-                                       ("roe", None, None, "Roe + Harten fix"),
-                                       ("roe-nofix", None, None, "Roe, no fix")):
+    for flux, label in (("rusanov", "Rusanov"), ("hllc", "HLLC"),
+                        ("roe", "Roe + Harten fix"), ("roe-nofix", "Roe, no fix")):
         try:
             res = solve(case, N=N, flux=flux)
         except PositivityError as err:
@@ -129,45 +175,51 @@ def fig_positivity_123(N=100):
                             f"$\\rho$ = {err.rho:.3g}, $p$ = {err.p:.3g}")
             print(f"  {label}: {err}")
             continue
-        plot_profiles(axes, res.x, res.W, case.gamma, ls="none", marker=marker, ms=3.5,
-                      mfc="none", color=color, label=f"{label}, $N = {N}$")
+        plot_profiles(axes, res.x, res.W, case.gamma,
+                      **points(FLUX_STYLE[flux], label=f"{label}, $N$ = {N}"))
     label_axes(axes)
-    axes[0, 0].legend(loc="upper center", fontsize=8)
     if failures:
-        axes[0, 1].text(0.03, 0.97, "\n".join(failures), transform=axes[0, 1].transAxes,
-                        va="top", fontsize=7, color="tab:red",
-                        bbox=dict(facecolor="white", edgecolor="tab:red", alpha=0.9))
-    fig.suptitle(f'"123" double rarefaction, $t = {case.t_end}$: first-order schemes\n'
-                 r"(nondimensional units, $\gamma = %.1f$, CFL = 0.8)" % case.gamma)
-    out = FIG_DIR / "positivity_123.png"
-    fig.savefig(out)
-    plt.close(fig)
-    print(f"wrote {out}")
+        failure_box(axes[0, 1], "\n".join(failures))
+    hs.title(fig, f'"123" double rarefaction, $t$ = {case.t_end}: first-order schemes '
+                  f"(CFL 0.8, {NONDIM % case.gamma})")
+    top_legend(fig, axes)
+    hs.save(fig, FIG_DIR / "positivity_123")
 
 
-def fig_first_vs_second_order_sod(N=100):
+def fig_first_vs_second_order_sod(N=100, preset="web", out=None):
     """HLLC on Sod: first order vs. MUSCL + SSP-RK2 with van Leer and superbee (milestone 4)."""
     case = CASES["sod"]
     x = np.linspace(0.0, 1.0, 4001)
     W = exact_solution(x, case.t_end, case.WL, case.WR, case.x0, case.gamma)
 
-    fig, axes = plt.subplots(2, 2, figsize=(9, 6.5), sharex=True, layout="constrained")
-    plot_profiles(axes, x, W, case.gamma, color="black", lw=1.5, label="Exact")
-    for limiter, marker, color, label in (
-            ("none", "o", "tab:gray", "1st order (CFL 0.8)"),
-            ("vanleer", "s", "tab:blue", "MUSCL van Leer + SSP-RK2 (CFL 0.5)"),
-            ("superbee", "^", "tab:red", "MUSCL superbee + SSP-RK2 (CFL 0.5)")):
+    social = preset != "web"
+    if social:
+        fig, axes = plt.subplots(2, 2, figsize=hs.figsize(preset), sharex=True)
+    else:
+        fig, axes = profile_axes(preset)
+    plot_profiles(axes, x, W, case.gamma, **exact())
+    for limiter, style, label in (
+            ("none", FIRST_ORDER, "1st order" + ("" if social else ", CFL 0.8")),
+            ("vanleer", VANLEER, "MUSCL van Leer" + ("" if social else " + SSP-RK2, CFL 0.5")),
+            ("superbee", SUPERBEE, "MUSCL superbee" + ("" if social else " + SSP-RK2, CFL 0.5"))):
         res = solve(case, N=N, flux="hllc", limiter=limiter)
-        plot_profiles(axes, res.x, res.W, case.gamma, ls="none", marker=marker, ms=3.5,
-                      mfc="none", color=color, label=f"HLLC, {label}")
+        plot_profiles(axes, res.x, res.W, case.gamma,
+                      **points(style, label=label))
     label_axes(axes)
-    axes[0, 0].legend(loc="lower left", fontsize=7.5)
-    fig.suptitle(f"Sod, $t = {case.t_end}$, $N = {N}$: first vs. second order (HLLC flux)\n"
-                 r"(nondimensional units, $\gamma = %.1f$)" % case.gamma)
-    out = FIG_DIR / "sod_first_vs_second_order.png"
-    fig.savefig(out)
-    plt.close(fig)
-    print(f"wrote {out}")
+    if social:
+        for ax in axes[-1]:
+            ax.set_xticks([0, 0.5, 1.0])
+    if social:
+        fig.text(0.99, 0.003, "github.com/badrelsayedNYU/shock-tube-solver", ha="right",
+                 va="bottom", color=hs.GREY, fontsize=hs.current().font_pt - 4)
+        fig.suptitle("Sod shock tube: HLLC Euler solver vs. exact Riemann solution\n"
+                     f"$N$ = {N} cells, $t$ = {case.t_end}, {NONDIM % case.gamma}",
+                     fontweight="bold")
+    else:
+        hs.title(fig, f"Sod, $t$ = {case.t_end}, $N$ = {N}: first vs. second order, HLLC flux "
+                      f"({NONDIM % case.gamma})")
+    top_legend(fig, axes, ncol=2)
+    hs.save(fig, out or FIG_DIR / "sod_first_vs_second_order", preset)
 
 
 def fig_overlay(case_name, N=100, limiter="vanleer"):
@@ -177,46 +229,52 @@ def fig_overlay(case_name, N=100, limiter="vanleer"):
     x = np.linspace(0.0, 1.0, 4001)
     We = exact_solution(x, case.t_end, case.WL, case.WR, case.x0, g)
     fluxes = (("rusanov", "Rusanov"), ("roe", "Roe (+ Harten fix)"), ("hllc", "HLLC"))
-    ylabels = (r"$\rho$", r"$u$", r"$p$", r"$e$")
+    lim_name = {"vanleer": "van Leer", "minmod": "minmod", "superbee": "superbee"}[limiter]
 
     def rows(W):
         return W[0], W[1], W[2], internal_energy(W[0], W[2], g)
 
-    fig, axes = plt.subplots(4, 3, figsize=(11, 10), sharex=True, sharey="row",
-                             layout="constrained")
+    w = hs.figsize("web")[0]
+    fig, axes = plt.subplots(4, 3, figsize=(w, w * 1.02), sharex=True, sharey="row")
     for col, (flux, title) in enumerate(fluxes):
         axes[0, col].set_title(title)
         for ax, y in zip(axes[:, col], rows(We)):
-            ax.plot(x, y, color="black", lw=1.3, label="Exact")
-        for lim, marker, color, label in (("none", "o", "tab:gray", "1st order"),
-                                          (limiter, "s", "tab:blue", f"MUSCL {limiter} + SSP-RK2")):
+            ax.plot(x, y, **exact())
+        for lim, style, label in (("none", FIRST_ORDER, "1st order"),
+                                  (limiter, VANLEER, f"MUSCL {lim_name} + SSP-RK2")):
             try:
                 res = solve(case, N=N, flux=flux, limiter=lim)
             except PositivityError as err:
-                axes[3 if lim == "none" else 2, col].text(
-                    0.5, 0.5, f"{label}: FAILED\n$p < 0$ at $t$ = {err.t:.2g}, x = {err.x:.3f}",
-                    transform=axes[3 if lim == "none" else 2, col].transAxes, ha="center",
-                    va="center", fontsize=8, color="tab:red",
-                    bbox=dict(facecolor="white", edgecolor="tab:red"))
+                failure_box(axes[3 if lim == "none" else 2, col],
+                            f"{label}: FAILED\n$p$ < 0 at $t$ = {err.t:.2g}, $x$ = {err.x:.3f}",
+                            loc=(0.5, 0.5), ha="center", va="center")
                 continue
             for ax, y in zip(axes[:, col], rows(res.W)):
-                ax.plot(res.x, y, ls="none", marker=marker, ms=2.8, mfc="none", color=color,
-                        label=label)
-    for ax, lab in zip(axes[:, 0], ylabels):
+                ax.plot(res.x, y, **points(style, label=label, ms=hs.current().line_scale * 2.8))
+    for ax, lab in zip(axes[:, 0], VAR_LABELS):
         ax.set_ylabel(lab)
     for ax in axes[-1]:
-        ax.set_xlabel(r"Position $x$")
-    axes[0, 0].legend(fontsize=7.5, loc="best")
-    fig.suptitle(f"{case.description}, $t = {case.t_end}$, $N = {N}$\n"
-                 r"(nondimensional units, $\gamma = %.1f$; $e = p/((\gamma-1)\rho)$)" % g)
-    out = FIG_DIR / f"overlay_{case_name}.png"
-    fig.savefig(out)
-    plt.close(fig)
-    print(f"wrote {out}")
+        ax.set_xlabel(X_LABEL)
+        ax.set_xlim(0.0, 1.0)
+        ax.set_xticks([0, 0.25, 0.5, 0.75, 1.0], ["0", "0.25", "0.5", "0.75", "1"])
+    hs.title(fig, f"{case.description}, $t$ = {case.t_end}, $N$ = {N} "
+                  f"({NONDIM % g}; $e = p/((\\gamma-1)\\rho)$)")
+    top_legend(fig, axes)
+    hs.save(fig, FIG_DIR / f"overlay_{case_name}")
+
+
+def social_exports():
+    """LinkedIn (4:5) and 16:9 slide versions of the headline figure."""
+    for preset, name in (("linkedin", "linkedin_sod_first_vs_second_order"),
+                         ("slides", "slides_sod_first_vs_second_order")):
+        hs.use(preset)
+        fig_first_vs_second_order_sod(preset=preset, out=FIG_DIR / "social" / name)
+    hs.use("web")
 
 
 def main():
     FIG_DIR.mkdir(exist_ok=True)
+    hs.use("web")
     for name in CASES:
         fig_exact(name)
         fig_overlay(name)
@@ -224,6 +282,7 @@ def main():
     fig_expansion_shock()
     fig_positivity_123()
     fig_first_vs_second_order_sod()
+    social_exports()
     convergence.main()
     comparison.main()
 
