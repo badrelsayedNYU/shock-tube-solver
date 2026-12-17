@@ -117,10 +117,12 @@ def figsize(preset: str | None = None, aspect: float | None = None,
     return (w, w * aspect)
 
 
-def fs(width: float, height: float, preset: str | None = None) -> tuple[float, float]:
-    """Rescale a legacy figsize (width, height) to the preset width, keeping its aspect ratio."""
+def fs(width: float, height: float, preset: str | None = None,
+       min_height: float = 2.8) -> tuple[float, float]:
+    """Rescale a legacy figsize (width, height) to the preset width, keeping its aspect ratio
+    (but never shorter than min_height, so wide multi-panel rows keep readable panels)."""
     w = PRESETS[preset or _current].width_in
-    return (w, w * height / width)
+    return (w, max(w * height / width, min_height))
 
 
 def axis_label(name: str, symbol: str | None = None, unit: str | None = None) -> str:
