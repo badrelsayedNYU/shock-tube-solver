@@ -15,7 +15,8 @@ from shocktube.exact import exact_solution
 from shocktube.fluxes import FLUXES
 from shocktube.reconstruction import LIMITERS
 from shocktube.solver import solve
-from make_figures import label_axes, plot_profiles
+import house_style as hs
+from make_figures import VANLEER, exact, label_axes, plot_profiles, points, profile_axes, top_legend
 
 
 def main():
@@ -42,14 +43,16 @@ def main():
     if args.plot:
         x = np.linspace(0, 1, 4001)
         W = exact_solution(x, case.t_end, case.WL, case.WR, case.x0, case.gamma)
-        fig, axes = plt.subplots(2, 2, figsize=(9, 6.5), sharex=True, layout="constrained")
-        plot_profiles(axes, x, W, case.gamma, color="black", lw=1.5, label="Exact")
-        plot_profiles(axes, res.x, res.W, case.gamma, ls="none", marker="o", ms=2.5,
-                      label=f"{args.flux} + {args.limiter}, N = {args.N}")
+        hs.use("web")
+        fig, axes = profile_axes()
+        plot_profiles(axes, x, W, case.gamma, **exact())
+        plot_profiles(axes, res.x, res.W, case.gamma,
+                      **points(VANLEER, ms=2.5, label=f"{args.flux} + {args.limiter}, $N$ = {args.N}"))
         label_axes(axes)
-        axes[0, 0].legend()
-        fig.suptitle(f"{case.description}, $t = {case.t_end}$")
-        fig.savefig(args.plot, dpi=200)
+        hs.title(fig, f"{case.description}, $t$ = {case.t_end}")
+        top_legend(fig, axes)
+        fig.savefig(args.plot)
+        plt.close(fig)
         print(f"  wrote {args.plot}")
 
 
