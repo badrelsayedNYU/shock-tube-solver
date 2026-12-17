@@ -117,6 +117,12 @@ def figsize(preset: str | None = None, aspect: float | None = None,
     return (w, w * aspect)
 
 
+def fs(width: float, height: float, preset: str | None = None) -> tuple[float, float]:
+    """Rescale a legacy figsize (width, height) to the preset width, keeping its aspect ratio."""
+    w = PRESETS[preset or _current].width_in
+    return (w, w * height / width)
+
+
 def axis_label(name: str, symbol: str | None = None, unit: str | None = None) -> str:
     """AIAA-style axis label: 'Name, symbol, unit' -> e.g. 'Pressure p, Pa'.
 
