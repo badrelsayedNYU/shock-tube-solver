@@ -38,14 +38,15 @@ def write_fluent_msh(grid, path, scale=1.0):
     xc, yc = grid.xc, grid.yc
 
     def orient(a, b, ci, cj):
-        """Return (a, b) or (b, a) so the cell centre (ci, cj) is to the right of the edge."""
+        """Return (a, b) or (b, a) so the cell centre (ci, cj), Fluent's c0 cell, lies to the LEFT of
+        the edge n0 -> n1 (checked in Fluent 2026 R1: the other order gives all-negative volumes)."""
         ia, ja = divmod(a - 1, Nj)
         ib, jb = divmod(b - 1, Nj)
         ax, ay = grid.xn[ia, ja], grid.yn[ia, ja]
         bx, by = grid.xn[ib, jb], grid.yn[ib, jb]
         cx, cy = xc[ci, cj], yc[ci, cj]
         cross = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
-        return (a, b) if cross < 0 else (b, a)
+        return (a, b) if cross > 0 else (b, a)
 
     # i-faces: constant-i arcs between nodes (i, j) and (i, j+1)
     for i in range(Ni + 1):
@@ -58,7 +59,7 @@ def write_fluent_msh(grid, path, scale=1.0):
                 n0, n1 = orient(a, b, Ni - 1, j)
                 far.append((n0, n1, cid(Ni - 1, j), 0))
             else:
-                n0, n1 = orient(a, b, i, j)          # cell (i, j) on the right, (i-1, j) on the left
+                n0, n1 = orient(a, b, i, j)          # c0 = cell (i, j), c1 = cell (i-1, j)
                 interior.append((n0, n1, cid(i, j), cid(i - 1, j)))
     # j-faces: rays between nodes (i, j) and (i+1, j); cells (i, j-1) and (i, j)
     for i in range(Ni):

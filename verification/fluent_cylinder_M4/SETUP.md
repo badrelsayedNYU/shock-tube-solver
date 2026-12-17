@@ -30,7 +30,7 @@ python scripts/export_fluent_mesh.py --ni 160 --nj 256 --h1 0.004 --radius-m 0.0
 ```
 
 Zones: `cylinder` (wall), `farfield` (pressure-far-field), `fluid`. Run Fluent's mesh check after
-reading; the face orientation follows Fluent's right-hand rule (c0 cell on the right of n0 -> n1).
+reading; each face lists its c0 cell to the left of n0 -> n1, as Fluent expects (positive cell volumes).
 
 ## Solver settings
 
