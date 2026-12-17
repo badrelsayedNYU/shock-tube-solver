@@ -80,13 +80,8 @@ PRESETS = {
 _current = "paper"
 
 
-def use(preset: str = "paper") -> Preset:
-    """Apply the house style scaled for one output preset."""
-    global _current
-    p = PRESETS[preset]
-    mpl.rcParams.update(mpl.rcParamsDefault)
-    plt.style.use(STYLE_FILE)
-    f, s = p.font_pt, p.line_scale
+def _apply(font_pt: float, line_scale: float):
+    f, s = font_pt, line_scale
     mpl.rcParams.update({
         "font.size": f, "axes.labelsize": f, "xtick.labelsize": f, "ytick.labelsize": f,
         "legend.fontsize": f - (1 if f >= 12 else 0), "axes.titlesize": f + 1,
@@ -97,8 +92,17 @@ def use(preset: str = "paper") -> Preset:
         "xtick.minor.width": 0.4 * s, "ytick.minor.width": 0.4 * s,
         "xtick.major.size": 3 * s, "ytick.major.size": 3 * s,
         "xtick.minor.size": 1.5 * s, "ytick.minor.size": 1.5 * s,
-        "savefig.dpi": p.dpi,
     })
+
+
+def use(preset: str = "paper") -> Preset:
+    """Apply the house style scaled for one output preset."""
+    global _current
+    p = PRESETS[preset]
+    mpl.rcParams.update(mpl.rcParamsDefault)
+    plt.style.use(STYLE_FILE)
+    _apply(p.font_pt, p.line_scale)
+    mpl.rcParams["savefig.dpi"] = p.dpi
     _current = preset
     return p
 
@@ -117,12 +121,17 @@ def figsize(preset: str | None = None, aspect: float | None = None,
     return (w, w * aspect)
 
 
-def fs(width: float, height: float, preset: str | None = None,
-       min_height: float = 2.8) -> tuple[float, float]:
-    """Rescale a legacy figsize (width, height) to the preset width, keeping its aspect ratio
-    (but never shorter than min_height, so wide multi-panel rows keep readable panels)."""
-    w = PRESETS[preset or _current].width_in
-    return (w, max(w * height / width, min_height))
+def fs(width: float, height: float, preset: str | None = None) -> tuple[float, float]:
+    """Keep a legacy figsize (width, height) but scale lettering and lines to it.
+
+    Figures wider than the preset width get proportionally larger text (k = (width/preset)^0.6,
+    at most 1.6x), so a wide multi-panel figure shrunk to README width still reads like the rest.
+    Call it right before creating the figure: the scaling applies to everything drawn after it.
+    """
+    p = PRESETS[preset or _current]
+    k = min(max((width / p.width_in) ** 0.6, 1.0), 1.6)
+    _apply(p.font_pt * k, p.line_scale * k)
+    return (width, height)
 
 
 def axis_label(name: str, symbol: str | None = None, unit: str | None = None) -> str:
