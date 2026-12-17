@@ -156,6 +156,16 @@ def cmap(name: str = CMAP_SEQUENTIAL):
     return mpl.colormaps[name]
 
 
+# Key iso-line (sonic line, stall boundary, zero crossing): bright cyan core on a black casing, so it
+# reads on both the dark and the light end of any colour map. Pair it with a direct text label.
+KEY_LINE = "#2EE6FF"
+
+
+def key_line(width: float = 1.6):
+    """Path effects for a key iso-line drawn with color=KEY_LINE and linewidth=width."""
+    return [pe.Stroke(linewidth=width + 2.0, foreground="black"), pe.Normal()]
+
+
 def halo(width: float = 2.5, color: str = "white"):
     """Path effect that outlines a line or text so it stays visible on top of a colour field."""
     return [pe.Stroke(linewidth=width, foreground=color), pe.Normal()]
