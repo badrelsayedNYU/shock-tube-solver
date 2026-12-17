@@ -119,9 +119,9 @@ def make_figures():
 def draw_mach_field(ax, c):
     """Mach-number field at M = 4 with sonic line, Billig shock and the cylinder. Returns the mappable.
 
-    Colormap: the house "sonic split" map. Subsonic flow is blue, supersonic flow cream to peach,
-    with a hard break at M = 1, so the subsonic pocket behind the shock reads at a glance; the free
-    stream sits at the calm peach end so the eye goes to the shock layer.
+    Colormap: the house "sonic split" map on its fixed Mach scale (same colour = same Mach number in
+    every figure): blue subsonic, cream just above M = 1, red towards the M = 4 free stream, with a
+    hard break at M = 1 so the subsonic pocket behind the shock reads at a glance.
     """
     import house_style as hs
 

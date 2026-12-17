@@ -1495,26 +1495,22 @@ self.onmessage = e => {
     return out;
   }
   const lab = v => (Math.abs(v) < 1e-9 ? "0" : +v.toFixed(2) + "");
-  // House "sonic split" map (same as house_style.mach_split and figures/blunt_mach_M4.png): subsonic
-  // blue (navy at rest, light blue just below M = 1), supersonic cream just above M = 1 rising to the
-  // same calm peach free stream in every figure. The hard break at M = 1 shows the subsonic pocket at a glance.
+  // House "sonic split" map on one fixed Mach scale (same as house_style.mach_split): the same Mach
+  // number has the same colour in every figure. Blue below M = 1, cream just above it, peach at M = 2,
+  // red at M = 3, deep red at M = 4 and above; hard break at M = 1.
   const hex = h => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16));
-  const SPLIT_SUB = ["#08306B", "#2F7EBC", "#A9D0EA"].map(hex), SPLIT_SUP = ["#FFF1C9", "#F6B48A", "#A50F15"].map(hex), SPLIT_TOP = hex("#F6B48A");
-  function splitStops(vmax, Minf) {
-    const t = 1 / vmax, sub = [[0, SPLIT_SUB[0]], [0.6 * t, SPLIT_SUB[1]], [t - 1e-6, SPLIT_SUB[2]]];
-    const sup = Minf >= vmax * 0.95 ? [[t, SPLIT_SUP[0]], [1, SPLIT_TOP]]
-      : [[t, SPLIT_SUP[0]], [Minf / vmax, SPLIT_SUP[1]], [1, SPLIT_SUP[2]]];
-    return sub.concat(sup);
+  const MACH_STOPS = [[0, "#08306B"], [0.6, "#2F7EBC"], [1 - 1e-6, "#A9D0EA"], [1, "#FFF1C9"], [2, "#F6B48A"], [3, "#D6604D"], [4, "#A50F15"], [6, "#67000D"]].map(([m, h]) => [m, hex(h)]);
+  function machRGB(v) {
+    const S = MACH_STOPS; if (v <= S[0][0]) return S[0][1]; if (v >= S[S.length - 1][0]) return S[S.length - 1][1];
+    let i = 0; while (v > S[i + 1][0]) i++;
+    const [x0, a] = S[i], [x1, b] = S[i + 1], f = (v - x0) / (x1 - x0);
+    return [0, 1, 2].map(c => Math.round(a[c] + f * (b[c] - a[c])));
   }
   let _lut = null, _lutKey = "";
-  function splitLUT(vmax, Minf) {           // 1024 entries over [0, vmax]
-    const key = vmax + "|" + Minf; if (key === _lutKey) return _lut;
-    const S = splitStops(vmax, Minf), L = new Uint8ClampedArray(1024 * 3);
-    for (let k = 0; k < 1024; k++) {
-      const x = k / 1023; let i = 0; while (i < S.length - 2 && x > S[i + 1][0]) i++;
-      const [x0, a] = S[i], [x1, b] = S[i + 1], f = Math.min(1, Math.max(0, (x - x0) / (x1 - x0 || 1)));
-      for (let c = 0; c < 3; c++) L[3 * k + c] = Math.round(a[c] + f * (b[c] - a[c]));
-    }
+  function splitLUT(vmax) {                  // 1024 entries over [0, vmax]
+    const key = String(vmax); if (key === _lutKey) return _lut;
+    const L = new Uint8ClampedArray(1024 * 3);
+    for (let k = 0; k < 1024; k++) { const c = machRGB(vmax * k / 1023); L[3 * k] = c[0]; L[3 * k + 1] = c[1]; L[3 * k + 2] = c[2]; }
     _lut = L; _lutKey = key; return L;
   }
 
@@ -1580,7 +1576,7 @@ self.onmessage = e => {
     if (fieldCanvas.width !== W || fieldCanvas.height !== H) { fieldCanvas.width = W; fieldCanvas.height = H; }
     const fctx = fieldCanvas.getContext("2d"), img = fctx.createImageData(W, H), d = img.data;
     const [rc, tc] = centres(g), rO = g.r[g.Ni], tm = -g.th[0], dth = (2 * tm) / g.Nj;
-    const k = 1 / (s * dpr), rs = mach ? shockRadii(g, mach, Minf) : null, LUT = splitLUT(vmax, Minf);
+    const k = 1 / (s * dpr), rs = mach ? shockRadii(g, mach, Minf) : null, LUT = splitLUT(vmax);
     for (let py = 0; py < H; py++) {
       const y = y1 - (py + 0.5) * k;
       for (let px = 0; px < W; px++) {
@@ -1705,7 +1701,7 @@ self.onmessage = e => {
     });
     // colorbar
     const cbx = Math.min(w - 44, X(x1) + 16), cby = m.t + 10, cbh = Math.min(ph - 20, 300), cbw = 12;
-    const CL = splitLUT(vmax, M);
+    const CL = splitLUT(vmax);
     for (let k = 0; k < cbh; k++) { const q = 3 * Math.round(1023 * (1 - k / cbh)); ctx.fillStyle = `rgb(${CL[q]},${CL[q + 1]},${CL[q + 2]})`; ctx.fillRect(cbx, cby + k, cbw, 1.2); }
     { const y1c = Math.round(cby + cbh * (1 - 1 / vmax)) + 0.5; ctx.strokeStyle = SONIC.casing; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(cbx - 2, y1c); ctx.lineTo(cbx + cbw + 2, y1c); ctx.stroke(); ctx.strokeStyle = SONIC.line; ctx.lineWidth = 2; ctx.stroke(); ctx.lineWidth = 1; }
     ctx.strokeStyle = C.rule; ctx.strokeRect(cbx + 0.5, cby + 0.5, cbw, cbh);
