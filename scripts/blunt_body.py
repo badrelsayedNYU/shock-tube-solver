@@ -128,15 +128,20 @@ def draw_mach_field(ax, c):
     xc, yc, mach = c["xc_M4"], c["yc_M4"], c["mach_M4"]
     m = ax.pcolormesh(xc, yc, mach, shading="gouraud", cmap=hs.cmap("magma"), vmin=0.0, vmax=4.04,
                       rasterized=True)
-    ax.contour(xc, yc, mach, levels=[1.0], colors="white", linewidths=1.5 * s)
+    cs = ax.contour(xc, yc, mach, levels=[1.0], colors=hs.KEY_LINE, linewidths=1.6 * s)
+    cs.set_path_effects(hs.key_line(1.6 * s))
+    ax.plot([], [], color=hs.KEY_LINE, lw=1.6 * s, path_effects=hs.key_line(1.6 * s),
+            label="Sonic line, $M$ = 1")
     yy = np.linspace(-3, 3, 200)
     ax.plot(b.billig_shock_shape(4.0, yy), yy, color="black", ls=(0, (4, 2)), lw=1.2 * s,
-            label="Billig (1967) shock shape")
+            label="Billig (1967) shock shape", path_effects=hs.halo(2.8 * s, "white"))
     th = np.linspace(-np.pi / 2, np.pi / 2, 200)
     ax.fill(-np.cos(th), np.sin(th), color="#BDBDBD", ec="black", lw=0.8 * s)
     j = np.argmin(np.abs(mach[:, :] - 1.0) + 10 * (np.abs(yc - 1.2) > 0.08) + 10 * (xc > -0.6))
     xs, ys = xc.flat[j], yc.flat[j]
-    ax.annotate("Sonic line, $M$ = 1", xy=(xs, ys), xytext=(-3.05, 2.05), ha="left", va="center",
+    ax.annotate("$M$ = 1", xy=(xs, ys), xytext=(-3.05, 2.05), ha="left", va="center",
+                fontweight="bold",
+                bbox=dict(boxstyle="round,pad=0.25", fc="white", ec=hs.KEY_LINE, lw=1.4 * s),
                 arrowprops=dict(arrowstyle="-|>", color="black", lw=0.8 * s,
                                 shrinkA=2, shrinkB=1, mutation_scale=8 * s))
     ax.text(-3.05, -0.25, "Free stream\n$M_\\infty$ = 4", ha="left", va="center")
@@ -187,7 +192,7 @@ def blunt_mach_figure(c, preset, out):
         a3.axis("off")
         a3.text(0.02, 0.95, "Finite-volume Euler solver\nHLL flux + MUSCL (van Leer)\n"
                 f"{int(c['Ni'])} $\\times$ {int(c['Nj'])} cells\n\n"
-                "White line: sonic line\nDashed line: Billig (1967)\nshock-shape correlation",
+                "Cyan line: sonic line (M = 1)\nDashed line: Billig (1967)\nshock-shape correlation",
                 transform=a3.transAxes, va="top", ha="left", linespacing=1.35,
                 fontsize=hs.current().font_pt - 1)
         fig.suptitle("Mach 4 flow over a cylinder:\n2D Euler solver vs. Billig correlation")
