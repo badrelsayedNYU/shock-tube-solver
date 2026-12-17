@@ -1454,7 +1454,7 @@ self.onmessage = e => {
       p = "At low Mach number the bow shock is weak enough that HLLC usually behaves. Try Mach 6 to see it fail.";
     } else {
       h = `Bow shock on a cylinder at Mach ${S.M}`;
-      p = "A detached bow shock stands ahead of the nose. Inside the white sonic line the flow is subsonic; around the shoulders it accelerates back to supersonic. The dashed line is Billig's empirical shock shape.";
+      p = "A detached bow shock stands ahead of the nose. Inside the cyan sonic line (labelled M = 1) the flow is subsonic; around the shoulders it accelerates back to supersonic. The dashed line is Billig's empirical shock shape.";
     }
     note.querySelector("h2").textContent = h; note.querySelector("p").textContent = p;
     note.classList.toggle("warn", warn);
@@ -1495,13 +1495,27 @@ self.onmessage = e => {
     return out;
   }
   const lab = v => (Math.abs(v) < 1e-9 ? "0" : +v.toFixed(2) + "");
-  // magma, 9 stops (perceptually uniform; the light end puts the uniform free stream in the
-  // background so the shock layer carries the contrast). Same map as figures/blunt_mach_M4.png.
-  const VIR = ["#000004", "#1d1147", "#51127c", "#832681", "#b73779", "#e75263", "#fc8961", "#fec488", "#fcfdbf"].map(h => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16)));
-  function vir(t) {
-    t = Math.min(1, Math.max(0, t)) * (VIR.length - 1);
-    const i = Math.min(VIR.length - 2, Math.floor(t)), f = t - i, a = VIR[i], b = VIR[i + 1];
-    return `rgb(${Math.round(a[0] + f * (b[0] - a[0]))},${Math.round(a[1] + f * (b[1] - a[1]))},${Math.round(a[2] + f * (b[2] - a[2]))})`;
+  // House "sonic split" map (same as house_style.mach_split and figures/blunt_mach_M4.png): subsonic
+  // blue (navy at rest, light blue just below M = 1), supersonic cream just above M = 1 rising to a
+  // calm peach/salmon free stream. The hard break at M = 1 shows the subsonic pocket at a glance.
+  const hex = h => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16));
+  const SPLIT_SUB = ["#08306B", "#2F7EBC", "#A9D0EA"].map(hex), SPLIT_SUP = ["#FFF1C9", "#F6B48A", "#A50F15"].map(hex), SPLIT_TOP = hex("#EFA283");
+  function splitStops(vmax, Minf) {
+    const t = 1 / vmax, sub = [[0, SPLIT_SUB[0]], [0.6 * t, SPLIT_SUB[1]], [t - 1e-6, SPLIT_SUB[2]]];
+    const sup = Minf >= vmax * 0.95 ? [[t, SPLIT_SUP[0]], [0.5 * (t + 1), SPLIT_SUP[1]], [1, SPLIT_TOP]]
+      : [[t, SPLIT_SUP[0]], [Minf / vmax, SPLIT_SUP[1]], [1, SPLIT_SUP[2]]];
+    return sub.concat(sup);
+  }
+  let _lut = null, _lutKey = "";
+  function splitLUT(vmax, Minf) {           // 1024 entries over [0, vmax]
+    const key = vmax + "|" + Minf; if (key === _lutKey) return _lut;
+    const S = splitStops(vmax, Minf), L = new Uint8ClampedArray(1024 * 3);
+    for (let k = 0; k < 1024; k++) {
+      const x = k / 1023; let i = 0; while (i < S.length - 2 && x > S[i + 1][0]) i++;
+      const [x0, a] = S[i], [x1, b] = S[i + 1], f = Math.min(1, Math.max(0, (x - x0) / (x1 - x0 || 1)));
+      for (let c = 0; c < 3; c++) L[3 * k + c] = Math.round(a[c] + f * (b[c] - a[c]));
+    }
+    _lut = L; _lutKey = key; return L;
   }
 
   function current() {
@@ -1510,12 +1524,109 @@ self.onmessage = e => {
     return null;
   }
 
+  // sonic-line style: bright cyan core with a dark casing, readable on both ends of the colour map
+  const SONIC = { line: "#2EE6FF", casing: "#000000" };
+  const centres = g => {
+    if (!g._rc) {
+      g._rc = new Float64Array(g.Ni); for (let i = 0; i < g.Ni; i++) g._rc[i] = 0.5 * (g.r[i] + g.r[i + 1]);
+      g._tc = new Float64Array(g.Nj); for (let j = 0; j < g.Nj; j++) g._tc[j] = 0.5 * (g.th[j] + g.th[j + 1]);
+    }
+    return [g._rc, g._tc];
+  };
+  // fractional cell-centre index of radius rr (clamped), by bisection on the stretched radii
+  function rIndex(rc, rr) {
+    const n = rc.length; if (rr <= rc[0]) return 0; if (rr >= rc[n - 1]) return n - 1;
+    let lo = 0, hi = n - 1; while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (rc[mid] <= rr) lo = mid; else hi = mid; }
+    return lo + (rr - rc[lo]) / (rc[hi] - rc[lo]);
+  }
+  function bilinear(mach, Ni, Nj, fi, fj) {
+    fi = Math.min(Ni - 1, Math.max(0, fi)); fj = Math.min(Nj - 1, Math.max(0, fj));
+    const i = Math.min(Ni - 2, Math.floor(fi)), j = Math.min(Nj - 2, Math.floor(fj)), a = fi - i, b = fj - j;
+    const v00 = mach[i * Nj + j], v10 = mach[(i + 1) * Nj + j], v01 = mach[i * Nj + j + 1], v11 = mach[(i + 1) * Nj + j + 1];
+    return (1 - a) * ((1 - b) * v00 + b * v01) + a * ((1 - b) * v10 + b * v11);
+  }
+  // Shock-layer coordinates. Per angular column, find the captured shock radius rs[j] (where M
+  // crosses a level between M∞ and the post-shock value), then interpolate between columns at the
+  // same normalised position eta = (r - 1)/(rs - 1) inside the layer (same offset r - rs outside).
+  // Values stay the cell-centre data; only the direction of interpolation follows the shock, which
+  // removes the one-bead-per-cell scalloping a plain (r, theta) blend leaves along a captured shock.
+  function shockRadii(g, mach, Minf) {
+    const [rc] = centres(g), Ni = g.Ni, Nj = g.Nj, rs = new Float64Array(Nj), Mc = Minf - 0.3 * (Minf - 1);
+    for (let j = 0; j < Nj; j++) {
+      rs[j] = NaN;
+      for (let i = Ni - 2; i >= 0; i--) {
+        const a = mach[i * Nj + j], b = mach[(i + 1) * Nj + j];
+        if (a < Mc && b >= Mc) { const r = rc[i] + (Mc - a) / (b - a) * (rc[i + 1] - rc[i]); if (r > 1.05) rs[j] = r; break; }
+      }
+    }
+    return rs;
+  }
+  function columnAt(mach, Nj, Ni, rc, j, rr) {
+    const fi = rIndex(rc, rr), i = Math.min(Ni - 2, Math.floor(fi)), a = fi - i;
+    return (1 - a) * mach[i * Nj + j] + a * mach[(i + 1) * Nj + j];
+  }
+  function sampleMach(g, mach, rs, rr, th) {
+    const [rc] = centres(g), Ni = g.Ni, Nj = g.Nj, tm = -g.th[0], dth = (2 * tm) / Nj;
+    const fj = Math.min(Nj - 1, Math.max(0, (th + tm) / dth - 0.5)), j = Math.min(Nj - 2, Math.floor(fj)), b = fj - j;
+    const s0 = rs[j], s1 = rs[j + 1];
+    if (!(s0 > 1) || !(s1 > 1)) return bilinear(mach, Ni, Nj, rIndex(rc, rr), fj);
+    const st = (1 - b) * s0 + b * s1;
+    const map = sc => rr < st ? 1 + (rr - 1) / (st - 1) * (sc - 1) : sc + (rr - st);
+    return (1 - b) * columnAt(mach, Nj, Ni, rc, j, map(s0)) + b * columnAt(mach, Nj, Ni, rc, j + 1, map(s1));
+  }
+  const fieldCanvas = document.createElement("canvas");
+  function fieldImage(g, mach, Minf, vmax, x0, y1, s, fw, fh) {
+    const dpr = window.devicePixelRatio || 1, W = Math.max(1, Math.round(fw * dpr)), H = Math.max(1, Math.round(fh * dpr));
+    if (fieldCanvas.width !== W || fieldCanvas.height !== H) { fieldCanvas.width = W; fieldCanvas.height = H; }
+    const fctx = fieldCanvas.getContext("2d"), img = fctx.createImageData(W, H), d = img.data;
+    const [rc, tc] = centres(g), rO = g.r[g.Ni], tm = -g.th[0], dth = (2 * tm) / g.Nj;
+    const k = 1 / (s * dpr), rs = mach ? shockRadii(g, mach, Minf) : null, LUT = splitLUT(vmax, Minf);
+    for (let py = 0; py < H; py++) {
+      const y = y1 - (py + 0.5) * k;
+      for (let px = 0; px < W; px++) {
+        const x = x0 + (px + 0.5) * k;
+        if (x > 0) continue;                                 // outflow plane: domain ends at x = 0
+        const rr = Math.hypot(x, y);
+        if (rr < 1) continue;                                // body is drawn on top
+        let v;
+        if (!mach || rr > rO) v = Minf;                      // upstream of the inflow arc: undisturbed free stream
+        else v = sampleMach(g, mach, rs, rr, Math.atan2(y, -x));
+        const q = 3 * Math.round(1023 * Math.min(1, Math.max(0, v / vmax))), o = 4 * (py * W + px);
+        d[o] = LUT[q]; d[o + 1] = LUT[q + 1]; d[o + 2] = LUT[q + 2]; d[o + 3] = 255;
+      }
+    }
+    fctx.putImageData(img, 0, 0);
+    return fieldCanvas;
+  }
+  // M = 1 iso-line on an F-times refined lattice of the cell centres (bilinear values, polar coordinates)
+  function sonicSegments(g, mach, F, Minf) {
+    const [rc, tc] = centres(g), Ni = g.Ni, Nj = g.Nj, ni = (Ni - 1) * F + 1, nj = (Nj - 1) * F + 1, rs = shockRadii(g, mach, Minf);
+    const val = new Float64Array(ni * nj), xs = new Float64Array(ni * nj), ys = new Float64Array(ni * nj);
+    for (let a = 0; a < ni; a++) {
+      const fi = a / F, i = Math.min(Ni - 2, Math.floor(fi)), rr = rc[i] + (fi - i) * (rc[i + 1] - rc[i]);
+      for (let b = 0; b < nj; b++) {
+        const fj = b / F, j = Math.min(Nj - 2, Math.floor(fj)), th = tc[j] + (fj - j) * (tc[j + 1] - tc[j]), n = a * nj + b;
+        val[n] = sampleMach(g, mach, rs, rr, th) - 1; xs[n] = -rr * Math.cos(th); ys[n] = rr * Math.sin(th);
+      }
+    }
+    const out = [];
+    for (let a = 0; a < ni - 1; a++) for (let b = 0; b < nj - 1; b++) {
+      const c = [a * nj + b, (a + 1) * nj + b, (a + 1) * nj + b + 1, a * nj + b + 1], pts = [];
+      for (let e = 0; e < 4; e++) {
+        const p = c[e], q = c[(e + 1) % 4], va = val[p], vb = val[q];
+        if ((va < 0) !== (vb < 0)) { const t = va / (va - vb); pts.push([xs[p] + t * (xs[q] - xs[p]), ys[p] + t * (ys[q] - ys[p])]); }
+      }
+      for (let k = 0; k + 1 < pts.length; k += 2) out.push([pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1]]);
+    }
+    return out;
+  }
+
   function drawField(C, cur) {
     const { ctx, w, h } = setup($("bbField"));
     if (!cur) return;
     const g = cur.grid, M = cur.M, rO = g.r[g.Ni];
     const m = { l: 44, r: 70, t: 34, b: 34 }, pw = w - m.l - m.r, ph = h - m.t - m.b;
-    const x0 = -rO - 0.15, x1 = 0.35, y0 = -rO - 0.15, y1 = rO + 0.15;
+    const x0 = -rO - 0.15, x1 = 0, y0 = -rO - 0.15, y1 = rO + 0.15;
     const s = Math.min(pw / (x1 - x0), ph / (y1 - y0));
     const ox = m.l + (pw - s * (x1 - x0)) / 2, oy = m.t + (ph - s * (y1 - y0)) / 2;
     const X = x => ox + (x - x0) * s, Y = y => oy + (y1 - y) * s;
@@ -1532,31 +1643,25 @@ self.onmessage = e => {
     // title
     ctx.font = "600 13px " + disp(); ctx.fillStyle = C.ink; ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
     ctx.fillText(`Mach number, M∞ = ${M}` + (cur.running ? " (solving…)" : ""), m.l, 20);
-    // field
+    // field: smooth (bilinear) shading of the cell-centre Mach number, rendered per device pixel,
+    // so shock-crossing cells no longer show as a staircase of flat quads
     ctx.save(); ctx.beginPath(); ctx.rect(X(x0), Y(y1), (x1 - x0) * s, (y1 - y0) * s); ctx.clip();
     const mach = cur.mach;
-    ctx.lineWidth = 1.0; ctx.lineJoin = "round";   // stroke each cell in its own colour to close antialiasing seams
-    for (let i = 0; i < g.Ni; i++) for (let j = 0; j < g.Nj; j++) {
-      const col = mach ? vir(mach[i * g.Nj + j] / vmax) : vir(1 / 1.01);
-      const a = i * NJn + j, b = (i + 1) * NJn + j;
-      ctx.fillStyle = col; ctx.strokeStyle = col;
-      ctx.beginPath(); ctx.moveTo(X(g.xn[a]), Y(g.yn[a])); ctx.lineTo(X(g.xn[b]), Y(g.yn[b]));
-      ctx.lineTo(X(g.xn[b + 1]), Y(g.yn[b + 1])); ctx.lineTo(X(g.xn[a + 1]), Y(g.yn[a + 1])); ctx.closePath(); ctx.fill(); ctx.stroke();
-    }
-    // sonic line: marching squares on the cell-centre lattice
+    const fx0 = X(x0), fy0 = Y(y1), fw = (x1 - x0) * s, fh = (y1 - y0) * s;
+    ctx.drawImage(fieldImage(g, mach, M, vmax, x0, y1, s, fw, fh), fx0, fy0, fw, fh);
+    // sonic line: marching squares on a 4x bilinear refinement of the cell-centre lattice
+    let sonicTop = null;
     if (mach) {
+      const segs = sonicSegments(g, mach, 4, M);
+      ctx.lineCap = "round"; ctx.lineJoin = "round";
       ctx.beginPath();
-      const val = (i, j) => mach[i * g.Nj + j] - 1, cx = (i, j) => g.xc[i * g.Nj + j], cy = (i, j) => g.yc[i * g.Nj + j];
-      for (let i = 0; i < g.Ni - 1; i++) for (let j = 0; j < g.Nj - 1; j++) {
-        const c = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]], pts = [];
-        for (let e = 0; e < 4; e++) {
-          const [ia, ja] = c[e], [ib, jb] = c[(e + 1) % 4], va = val(ia, ja), vb = val(ib, jb);
-          if ((va < 0) !== (vb < 0)) { const t = va / (va - vb); pts.push([cx(ia, ja) + t * (cx(ib, jb) - cx(ia, ja)), cy(ia, ja) + t * (cy(ib, jb) - cy(ia, ja))]); }
-        }
-        for (let k = 0; k + 1 < pts.length; k += 2) { ctx.moveTo(X(pts[k][0]), Y(pts[k][1])); ctx.lineTo(X(pts[k + 1][0]), Y(pts[k + 1][1])); }
+      for (const [ax, ay, bx, by] of segs) {
+        ctx.moveTo(X(ax), Y(ay)); ctx.lineTo(X(bx), Y(by));
+        if (!sonicTop || ay > sonicTop[1]) sonicTop = [ax, ay];
       }
-      ctx.strokeStyle = "rgba(0,0,0,0.55)"; ctx.lineWidth = 3.4; ctx.stroke();   // dark halo: visible on light and dark
-      ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.6; ctx.stroke();
+      ctx.strokeStyle = SONIC.casing; ctx.lineWidth = 4.0; ctx.stroke();   // dark casing: reads on the pale free stream
+      ctx.strokeStyle = SONIC.line; ctx.lineWidth = 2.0; ctx.stroke();     // bright core: reads on the dark shock layer
+      ctx.lineCap = "butt";
     }
     // Billig shock shape
     ctx.lineWidth = 1.6; ctx.setLineDash([6, 4]); ctx.beginPath();
@@ -1566,31 +1671,47 @@ self.onmessage = e => {
       if (Math.hypot(x, y) > rO || x > 0.05) { first = true; continue; }
       if (first) ctx.moveTo(X(x), Y(y)); else ctx.lineTo(X(x), Y(y)); first = false;
     }
-    ctx.strokeStyle = "#000000"; ctx.stroke(); ctx.setLineDash([]);
+    ctx.setLineDash([]); ctx.strokeStyle = "rgba(255,255,255,0.85)"; ctx.lineWidth = 3.6; ctx.stroke();
+    ctx.setLineDash([6, 4]); ctx.strokeStyle = "#000000"; ctx.lineWidth = 1.8; ctx.stroke(); ctx.setLineDash([]);
     // cylinder
     ctx.fillStyle = C.chip; ctx.strokeStyle = C.ink; ctx.lineWidth = 1.2; ctx.beginPath();
     for (let k = 0; k <= 60; k++) { const t = -Math.PI / 2 + Math.PI * k / 60; const px = X(-Math.cos(t)), py = Y(Math.sin(t)); k ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
     ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.restore();
+    // direct label on the sonic line: leader from its topmost point up-left into the free stream
+    if (sonicTop) {
+      const px = X(sonicTop[0]), py = Y(sonicTop[1]), tx = Math.max(X(x0) + 8, px - 64), ty = Math.max(Y(y1) + 66, py - 40);
+      ctx.font = "600 12px " + mono(); ctx.textAlign = "left"; ctx.textBaseline = "middle";
+      const tw = ctx.measureText("M = 1").width + 12;
+      ctx.strokeStyle = "#000000"; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(tx + tw / 2, ty + 9); ctx.stroke();
+      ctx.fillStyle = "rgba(255,255,255,0.92)"; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(tx, ty - 9, tw, 18, 4) : ctx.rect(tx, ty - 9, tw, 18); ctx.fill();
+      ctx.strokeStyle = SONIC.line; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = "#142029"; ctx.fillText("M = 1", tx + 6, ty);
+      ctx.fillStyle = SONIC.casing; ctx.beginPath(); ctx.arc(px, py, 3, 0, 6.2832); ctx.fill();
+    }
     // legend (top-left inside the frame, on a surface chip)
     const lx = X(x0) + 8, ly = Y(y1) + 8;
     ctx.font = "500 11px " + mono(); ctx.textBaseline = "middle"; ctx.textAlign = "left";
-    const items = [["#ffffff", [], "sonic line (M = 1)"], ["#000000", [6, 4], "Billig shock shape"]];
-    const bw = 168, bh = 44;
+    const items = [["#000000", [6, 4], "Billig shock shape"]];
+    const bw = 168, bh = 26;
     ctx.fillStyle = "rgba(255,255,255,0.9)"; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(lx, ly, bw, bh, 4) : ctx.rect(lx, ly, bw, bh); ctx.fill();
     items.forEach(([col, dash, t], k) => {
       const yy = ly + 13 + k * 18;
       ctx.setLineDash(dash); ctx.beginPath(); ctx.moveTo(lx + 8, yy); ctx.lineTo(lx + 30, yy);
-      if (col === "#ffffff") { ctx.strokeStyle = "rgba(0,0,0,0.55)"; ctx.lineWidth = 3.4; ctx.stroke(); }
-      ctx.strokeStyle = col; ctx.lineWidth = 1.6; ctx.stroke(); ctx.setLineDash([]);
+      if (col === "sonic") { ctx.lineCap = "round"; ctx.strokeStyle = SONIC.casing; ctx.lineWidth = 4.0; ctx.stroke(); ctx.strokeStyle = SONIC.line; ctx.lineWidth = 2.0; ctx.stroke(); ctx.lineCap = "butt"; }
+      else { ctx.strokeStyle = col; ctx.lineWidth = 1.8; ctx.stroke(); }
+      ctx.setLineDash([]);
       ctx.fillStyle = "#142029"; ctx.fillText(t, lx + 38, yy);   // chip sits on the field: fixed light chip, dark text in both themes
     });
     // colorbar
     const cbx = Math.min(w - 44, X(x1) + 16), cby = m.t + 10, cbh = Math.min(ph - 20, 300), cbw = 12;
-    for (let k = 0; k < cbh; k++) { ctx.fillStyle = vir(1 - k / cbh); ctx.fillRect(cbx, cby + k, cbw, 1.2); }
+    const CL = splitLUT(vmax, M);
+    for (let k = 0; k < cbh; k++) { const q = 3 * Math.round(1023 * (1 - k / cbh)); ctx.fillStyle = `rgb(${CL[q]},${CL[q + 1]},${CL[q + 2]})`; ctx.fillRect(cbx, cby + k, cbw, 1.2); }
+    { const y1c = Math.round(cby + cbh * (1 - 1 / vmax)) + 0.5; ctx.strokeStyle = SONIC.casing; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(cbx - 2, y1c); ctx.lineTo(cbx + cbw + 2, y1c); ctx.stroke(); ctx.strokeStyle = SONIC.line; ctx.lineWidth = 2; ctx.stroke(); ctx.lineWidth = 1; }
     ctx.strokeStyle = C.rule; ctx.strokeRect(cbx + 0.5, cby + 0.5, cbw, cbh);
     ctx.fillStyle = C.muted; ctx.textAlign = "left"; ctx.textBaseline = "middle";
-    for (const v of ticks(0, vmax, 4)) { if (v > vmax) continue; ctx.fillText(lab(v), cbx + cbw + 5, cby + cbh * (1 - v / vmax)); }
+    for (const v of ticks(0, vmax, 4)) { if (v > vmax || Math.abs(v - 1) < 0.2) continue; ctx.fillText(lab(v), cbx + cbw + 5, cby + cbh * (1 - v / vmax)); }
+    ctx.fillText("1", cbx + cbw + 5, cby + cbh * (1 - 1 / vmax));
     ctx.textBaseline = "bottom"; ctx.fillText("M", cbx, cby - 4);
   }
 
