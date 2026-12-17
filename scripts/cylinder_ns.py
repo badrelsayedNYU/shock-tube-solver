@@ -32,7 +32,12 @@ GRIDS = {
     "medium": dict(Ni=160, Nj=256, h1=0.00400, growth=1.0600, hmax=0.120),
     "fine": dict(Ni=226, Nj=362, h1=0.00283, growth=1.0421, hmax=0.085),
 }
-MAX_ITERS = {"coarse": 40000, "medium": 40000, "fine": 80000}
+MAX_ITERS = {"coarse": 200000, "medium": 300000, "fine": 400000}
+# Steady-state test on the quantities of interest: over the last WINDOW iterations, drag, separation
+# angle and recirculation length must each vary by less than these amounts. (The near wake is slow
+# to settle with explicit local time stepping, long after the forebody has converged.)
+WINDOW = 10000
+STEADY = dict(cd=2e-4, separation=0.2, Lr=0.005)
 
 
 def run(name):
@@ -57,12 +62,30 @@ def run(name):
             return
         W0 = e.W
 
+    track = {"cd": [], "separation": [], "Lr": []}
+    log = open(RES / f"{name}_monitor.csv", "a")
+
     def checkpoint(r):
+        cd = n.drag_coefficient(r)[0]
+        sep, Lr = n.separation_angle(r), n.recirculation_length(r)
+        rho, u, v, p = r.W
+        H = (r.gas.g / (r.gas.g - 1)) * p / rho + 0.5 * (u * u + v * v)
+        H_inf = 1.0 / (r.gas.g - 1) + 0.5 * M_INF**2
+        it = r.iterations + done_before
+        log.write(f"{it},{cd:.6f},{sep:.3f},{Lr:.4f},{n.shock_standoff(r):.4f},{H.max() / H_inf:.4f},"
+                  f"{r.residuals[-1]:.3e}\n")
+        log.flush()
+        for k, val in (("cd", cd), ("separation", sep), ("Lr", Lr)):
+            track[k].append(val)
         if r.iterations % 2000 == 0:
             r.iterations += done_before
             r.residuals = np.concatenate([prev_res, r.residuals])
             save(r, f"{name}_partial", time.perf_counter() - t0, key)
             r.iterations -= done_before
+        m = WINDOW // 500
+        if len(track["cd"]) > m:
+            return all(np.ptp(track[k][-m:]) < STEADY[k] for k in STEADY)
+        return False
 
     r = n.solve(n.Gas(M_INF, RE_D), grid, W0=W0, max_iters=MAX_ITERS[key] - done_before, tol=1e-7,
                 verbose=True, monitor_every=500, callback=checkpoint)

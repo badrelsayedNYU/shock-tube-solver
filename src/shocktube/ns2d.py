@@ -374,7 +374,8 @@ def solve(gas, grid=None, W0=None, limiter="vanleer", cfl=0.8, first_order_iters
           callback=None):
     """March to steady state with SSP-RK2 and local time steps. W0: optional starting solution
     (primitive, on this grid). Convergence: density-residual L2 norm below `tol` relative to its
-    maximum over the first 100 iterations."""
+    maximum over the first 100 iterations, or `callback(result)` (called every `monitor_every`
+    iterations) returning True."""
     grid = grid or make_full_grid()
     Winf = b.freestream(gas.M_inf, gas.g)
     Ni, Nj = grid.shape
@@ -411,8 +412,9 @@ def solve(gas, grid=None, W0=None, limiter="vanleer", cfl=0.8, first_order_iters
             if verbose:
                 print(f"  it {it:6d}  res {rn / ref:.2e}  Cd {hist['cd'][-1]:.4f}  standoff {hist['standoff'][-1]:.4f}",
                       flush=True)
-            if callback:
-                callback(res)
+            if callback and callback(res):
+                converged = True
+                break
         if it > first_order_iters + 500 and rn / ref < tol:
             converged = True
             break
