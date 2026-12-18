@@ -285,6 +285,7 @@ def mach_colorbar(fig, m, ax, **kw):
 
 def make_figures():
     import house_style as hs
+    import legend_check
 
     names = [k for k in ("coarse", "medium", "fine") if (RES / f"{k}.npz").exists()]
     res = {k: load(k) for k in names}
@@ -319,6 +320,7 @@ def make_figures():
     m = draw_mach(ax, main)
     mach_colorbar(fig, m, ax, fraction=0.035, pad=0.02, aspect=28)
     hs.title(ax, "Mach 4 flow past a cylinder, laminar Navier-Stokes, $Re_D$ = 1000")
+    legend_check.finalize(fig)
     hs.save(fig, FIG / "ns_cylinder_mach_M4")
 
     # ---- 2. Euler vs Navier-Stokes
@@ -330,20 +332,22 @@ def make_figures():
         axes[1].set_title("Navier-Stokes, $Re_D$ = 1000: separation and a recirculating wake",
                           fontsize="medium")
         mach_colorbar(fig, m, axes, fraction=0.03, pad=0.02, aspect=40)
+        legend_check.finalize(fig)
         hs.save(fig, FIG / "ns_cylinder_euler_vs_ns")
 
     # ---- 3. verification panels
     fig, axs = plt.subplots(2, 2, figsize=hs.fs(11, 8.0), layout="constrained")
-    cols = {"coarse": hs.OKABE_ITO["sky"], "medium": hs.OKABE_ITO["blue"], "fine": hs.OKABE_ITO["vermillion"]}
+    cols = {"coarse": hs.TOL_MUTED["teal"], "medium": hs.TOL_MUTED["indigo"], "fine": hs.TOL_MUTED["wine"]}
+    dash = {"coarse": (0, (5, 3)), "medium": "-", "fine": (0, (1.5, 2.5))}
     for k, r in res.items():
         th, Cp, Cf, Tw = n.wall_distributions(r)
         up = th >= 0
-        axs[0, 0].plot(th[up], Cp[up], color=cols[k], label=f"this solver, {k}")
-        axs[0, 1].plot(th[up], Cf[up], color=cols[k], label=f"this solver, {k}")
+        axs[0, 0].plot(th[up], Cp[up], color=cols[k], ls=dash[k], label=f"this solver, {k}")
+        axs[0, 1].plot(th[up], Cf[up], color=cols[k], ls=dash[k], label=f"this solver, {k}")
         x, u = n.wake_axis(r)
-        axs[1, 1].plot(x / 2, u / M_INF, color=cols[k], label=f"this solver, {k}")
+        axs[1, 1].plot(x / 2, u / M_INF, color=cols[k], ls=dash[k], label=f"this solver, {k}")
         xs, ys, W = n._ray(r, 0.0)
-        axs[1, 0].plot(xs / 2, W[3] * r.gas.g, color=cols[k], label=f"this solver, {k}")
+        axs[1, 0].plot(xs / 2, W[3] * r.gas.g, color=cols[k], ls=dash[k], label=f"this solver, {k}")
     up = wall["theta"] >= 0
     kw = dict(ls="none", marker="o", ms=3.2, mfc="white", mec="black", mew=0.8, markevery=2,
               label="Fluent (same mesh)")
@@ -369,15 +373,17 @@ def make_figures():
     for a in axs.flat:
         a.legend(fontsize="small")
     fig.suptitle("Verification: grid convergence and Ansys Fluent, $M_\\infty$ = 4, $Re_D$ = 1000")
+    legend_check.finalize(fig)
     hs.save(fig, FIG / "ns_cylinder_verification")
 
     # ---- 4. convergence history
     fig, ax = plt.subplots(figsize=hs.fs(7, 3.6))
     for k, r in res.items():
-        ax.semilogy(np.arange(1, r.residuals.size + 1), r.residuals, color=cols[k], lw=0.8, label=k)
+        ax.semilogy(np.arange(1, r.residuals.size + 1), r.residuals, color=cols[k], ls=dash[k], lw=0.8, label=k)
     ax.set(xlabel="Iteration (Navier-Stokes phase)", ylabel="Density residual (relative)")
     ax.legend()
     hs.title(ax, "Convergence history")
+    legend_check.finalize(fig)
     hs.save(fig, FIG / "ns_cylinder_residuals")
 
     # ---- 5. LinkedIn
@@ -391,7 +397,7 @@ def make_figures():
     r = main
     th, Cp, Cf, Tw = n.wall_distributions(r)
     up = th >= 0
-    a2.plot(th[up], Cf[up], color=hs.OKABE_ITO["blue"], lw=2.2, label="This solver")
+    a2.plot(th[up], Cf[up], color=hs.TOL_MUTED["indigo"], lw=2.2, label="This solver")
     a2.plot(wall["theta"][up], wall["Cf"][up], ls="none", marker="o", ms=6, mfc="white", mec="black",
             mew=1.2, markevery=4, label="Ansys Fluent")
     a2.axhline(0, color="black", lw=0.8)
@@ -401,6 +407,7 @@ def make_figures():
     fig.suptitle("Mach 4 flow past a cylinder:\nmy Navier-Stokes solver vs. Ansys Fluent")
     fig.text(0.99, 0.003, "github.com/badrelsayedNYU/shock-tube-solver", ha="right", va="bottom",
              color=hs.GREY, fontsize=hs.current().font_pt - 4)
+    legend_check.finalize(fig)
     hs.save(fig, FIG / "social" / "linkedin_ns_cylinder_M4", "linkedin")
 
 
