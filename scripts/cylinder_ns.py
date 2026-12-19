@@ -186,139 +186,50 @@ def metrics(r):
 
 # ---------------------------------------------------------------- figures
 
-def _wrap(a):
-    return np.concatenate([a, a[:, :1]], axis=1)
+SEEDS = (0.02, 0.08, 0.16, 0.26, 0.38, 0.52, 0.68, 0.86, 1.05, 1.22)
 
 
-SCHEME = "B"   # "B": house sonic split; "turbo": CFD-style one-sided map for comparison
-MACH_TICKS = [0, 0.1, 0.25, 0.5, 1, 2, 3, 4]
+def draw_mach(ax, xc, yc, M, W, separation=None, loops=True, xlim=(-1.6, 3.0), ylim=(-1.3, 1.3),
+              offsets=SEEDS):
+    """Mach field on an O-grid (xc, yc in units of R, W = rho, u, v, ...), drawn in units of D.
+    `separation` (deg from the nose) turns the feature labels on."""
+    import flow_field as ff
 
-
-def mach_scheme():
-    """(cmap, norm) for the Mach fields. M = 1 sits in the middle of the colour bar and the subsonic
-    half is stretched toward low speed (square root), so the slow wake is not one flat navy; the
-    supersonic half is linear up to the free stream. Colours only: the data are not changed."""
-    import house_style as hs
-    from matplotlib.colors import FuncNorm
-    import matplotlib as mpl
-
-    vmax = M_INF + 0.04
-
-    def fwd(m):
-        m = np.asarray(m, float)
-        return np.where(m < 1, 0.5 * np.sqrt(np.clip(m, 0, 1)), 0.5 + 0.5 * (m - 1) / (vmax - 1))
-
-    def inv(t):
-        t = np.asarray(t, float)
-        return np.where(t < 0.5, (2 * t) ** 2, 1 + (2 * t - 1) * (vmax - 1))
-
-    norm = FuncNorm((fwd, inv), vmin=0, vmax=vmax)
-    if SCHEME == "turbo":
-        return mpl.colormaps["turbo"], norm
-    cmap, _ = hs.mach_split(2.0, free_stream=2.0, threshold=1.0)   # split at the middle of the map
-    return cmap, norm
-
-
-def draw_mach(ax, r, labels=True, xlim=(-1.6, 3.0), ylim=(-1.3, 1.3)):
-    """Mach field in units of D, house 'sonic split' map, cyan sonic line, bow shock line, labels."""
-    import house_style as hs
-    from scipy.ndimage import gaussian_filter, zoom
-
-    s = hs.current().line_scale
-    M = n.mach_field(r)
-    xc, yc = r.grid.xc / 2.0, r.grid.yc / 2.0
-    cmap, norm = mach_scheme()
-    ax.set_facecolor(cmap(norm(M_INF)))
-    m = ax.pcolormesh(_wrap(xc), _wrap(yc), _wrap(M), shading="gouraud", cmap=cmap, norm=norm,
-                      rasterized=True)
-    # sonic line on a 3x bilinear refinement with light smoothing (well under a cell)
-    mf = gaussian_filter(zoom(_wrap(M), 3, order=1), 1.2, mode="nearest")
-    xf, yf = zoom(_wrap(xc), 3, order=1), zoom(_wrap(yc), 3, order=1)
-    key = hs.KEY_LINE_TURBO if SCHEME == "turbo" else hs.KEY_LINE
-    cs = ax.contour(xf, yf, mf, levels=[1.0], colors=key, linewidths=1.25 * s)
-    cs.set_path_effects(hs.key_line(1.25 * s))
-    # bow shock: pressure midpoint traced along each windward ray
-    xs, ys = shock_trace(r)
-    o = np.argsort(ys)
-    ax.plot(xs[o], ys[o], color="0.1", lw=0.9 * s, zorder=2)
-    t = np.linspace(0, 2 * np.pi, 300)
-    ax.fill(0.5 * np.cos(t), 0.5 * np.sin(t), color="#BDBDBD", ec="black", lw=0.8 * s, zorder=3)
-    ax.set_aspect("equal")
-    ax.set_xlim(*xlim)
-    ax.set_ylim(*ylim)
-    ax.grid(False)
+    x, y = xc / 2.0, yc / 2.0
+    m = ff.draw(ax, x, y, M, W[1], W[2], 0.5, ff.seeds(xlim[0] + 0.02, offsets), xlim, ylim, M_INF, wrap=True)
+    if loops:
+        ff.vortex_loops(ax, x, y, W[0], W[1], 0.5)
     ax.set_xlabel("$x/D$")
     ax.set_ylabel("$y/D$")
-    if labels:
-        _labels(ax, r, M, xc, yc, s)
+    if separation is not None:
+        th = np.radians(separation)
+        ff.label(ax, m, "Bow shock", (-1.15, 0.95), M_INF, color="black")
+        ff.label(ax, m, "Separation", (1.28, 0.72), 2.7, point=(-0.5 * np.cos(th), 0.5 * np.sin(th)))
+        ff.label(ax, m, "Recirculation", (1.28, -0.72), 2.7, point=(0.68, -0.09))
+        ff.label(ax, m, "Wake", (1.6, 0.0), 0.5)
+        ff.label(ax, m, "$\\mathbf{M = 1}$", (2.45, 0.27), 1.3)
     return m
 
 
-def _label(ax, text, xy, xytext, s, key=False):
-    import house_style as hs
-    import matplotlib.patheffects as pe
-
-    ec = ("black" if SCHEME == "turbo" else hs.KEY_LINE) if key else "0.25"
-    ax.annotate(text, xy=xy, xytext=xytext, ha="center", va="center",
-                fontweight="bold" if key else "normal",
-                bbox=dict(boxstyle="round,pad=0.25", fc="white", ec=ec, lw=(1.4 if key else 0.6) * s),
-                arrowprops=dict(arrowstyle="-|>", color="black", lw=0.9 * s, shrinkA=2, shrinkB=2,
-                                mutation_scale=9 * s,
-                                path_effects=[pe.withStroke(linewidth=2.4 * s, foreground="white")]),
-                zorder=6)
+def solver_field(r):
+    return r.grid.xc, r.grid.yc, n.mach_field(r), r.W
 
 
-def _labels(ax, r, M, xc, yc, s):
-    """Labels only for features this laminar solution has: bow shock, sonic line, separation,
-    recirculating wake."""
-    # bow shock: pressure midpoint along the ray at about 45 deg
-    xs, ys = shock_trace(r)
-    k = np.argmin(np.abs(ys - 0.55))
-    _label(ax, "bow shock", (xs[k], ys[k]), (-1.0, 0.95), s)
-    # sonic line: a point on the M = 1 contour in the lower shock layer
-    sel = (np.abs(M - 1.0) < 0.05) & (yc < -0.3) & (xc < -0.3)
-    j = np.argmin(np.where(sel, yc, 9))
-    _label(ax, "$M$ = 1", (xc.flat[j], yc.flat[j]), (-1.05, -0.95), s, key=True)
-    # separation point on the upper wall
-    th = np.radians(n.separation_angle(r))
-    _label(ax, "separation", (-0.5 * np.cos(th), 0.5 * np.sin(th)), (0.45, 0.95), s)
-    # recirculating wake: middle of the reversed-flow region on the axis
-    Lr = n.recirculation_length(r)
-    _label(ax, "recirculation\n(reversed flow)", ((1.0 + 0.5 * Lr) / 2.0, 0.0), (1.35, -0.85), s)
-    _label(ax, "wake", (2.3, 0.03), (2.45, 0.75), s)
+def fluent_field(grid):
+    """Fluent's cell data in the order of the solver grid it was run on (the medium mesh)."""
+    from scipy.spatial import cKDTree
 
-
-def shock_trace(r):
-    """Bow-shock position (pressure midpoint) along each ray on the windward side, in units of D."""
-    p = r.W[3]
-    p_inf = 1.0 / r.gas.g
-    xs, ys = [], []
-    for j in range(p.shape[1]):
-        if r.grid.xc[0, j] > 0.2:
-            continue
-        col = p[:, j]
-        mid = 0.5 * (p_inf + col.max())
-        for i in range(len(col) - 1, 0, -1):
-            if col[i] < mid <= col[i - 1]:
-                f = (mid - col[i]) / (col[i - 1] - col[i])
-                xs.append(r.grid.xc[i, j] + f * (r.grid.xc[i - 1, j] - r.grid.xc[i, j]))
-                ys.append(r.grid.yc[i, j] + f * (r.grid.yc[i - 1, j] - r.grid.yc[i, j]))
-                break
-    return np.array(xs) / 2.0, np.array(ys) / 2.0
-
-
-def mach_colorbar(fig, m, ax, **kw):
-    import house_style as hs
-
-    cb = fig.colorbar(m, ax=ax, ticks=MACH_TICKS, **kw)
-    cb.ax.set_yticklabels([f"{t:g}" for t in MACH_TICKS])
-    cb.set_label("Mach number $M$ (stretched below 1)")
-    cb.ax.minorticks_off()
-    cb.outline.set_linewidth(0.6 * hs.current().line_scale)
-    return cb
+    R = 0.005
+    f = np.genfromtxt(FLUENT / "fluent_field.csv", delimiter=",", names=True)
+    gap, i = cKDTree(np.c_[f["x"], f["y"]] / R).query(np.c_[grid.xc.ravel(), grid.yc.ravel()])
+    if len(np.unique(i)) != f.size or gap.max() > 1e-3:
+        raise ValueError("fluent_field.csv is not on this grid")
+    col = lambda k: f[k][i].reshape(grid.xc.shape)
+    return grid.xc, grid.yc, col("mach"), [col(k) for k in ("density", "x_velocity", "y_velocity")]
 
 
 def make_figures():
+    import flow_field as ff
     import house_style as hs
     import legend_check
 
@@ -352,8 +263,8 @@ def make_figures():
     hs.use("web")
     # ---- 1. Mach field
     fig, ax = plt.subplots(figsize=hs.fs(9.0, 5.4))
-    m = draw_mach(ax, main)
-    mach_colorbar(fig, m, None, cax=ax.inset_axes([1.02, 0, 0.025, 1]))
+    m = draw_mach(ax, *solver_field(main), separation=n.separation_angle(main))
+    ff.colorbar(fig, m, None, cax=ax.inset_axes([1.02, 0, 0.025, 1]))
     hs.title(ax, "Mach 4 flow past a cylinder, laminar Navier-Stokes, $Re_D$ = 1000")
     legend_check.finalize(fig)
     hs.save(fig, FIG / "ns_cylinder_mach_M4")
@@ -361,14 +272,24 @@ def make_figures():
     # ---- 2. Euler vs Navier-Stokes
     if euler is not None:
         fig, axes = plt.subplots(2, 1, figsize=hs.fs(8.0, 8.4), layout="constrained")
-        draw_mach(axes[0], euler, labels=False)
+        draw_mach(axes[0], *solver_field(euler), loops=False)
         axes[0].set_title("Euler (inviscid): slip wall; the rear separation comes only from numerical dissipation", fontsize="medium")
-        m = draw_mach(axes[1], main, labels=False)
+        m = draw_mach(axes[1], *solver_field(main))
         axes[1].set_title("Navier-Stokes, $Re_D$ = 1000: separation and a recirculating wake",
                           fontsize="medium")
-        mach_colorbar(fig, m, axes, fraction=0.03, pad=0.02, aspect=40)
+        # the Euler flow expands past M = 4 just behind the cylinder: the arrow marks values off the scale
+        ff.colorbar(fig, m, axes, extend="max", fraction=0.03, pad=0.02, aspect=40)
         legend_check.finalize(fig)
         hs.save(fig, FIG / "ns_cylinder_euler_vs_ns")
+
+    # ---- Fluent field, drawn the same way as the solver's
+    if "medium" in res:
+        fig, ax = plt.subplots(figsize=hs.fs(9.0, 5.4))
+        m = draw_mach(ax, *fluent_field(res["medium"].grid), separation=fm["separation"])
+        ff.colorbar(fig, m, None, cax=ax.inset_axes([1.02, 0, 0.025, 1]))
+        hs.title(ax, "Ansys Fluent, laminar Mach 4 flow past a cylinder, $Re_D$ = 1000")
+        legend_check.finalize(fig)
+        hs.save(fig, FLUENT / "fluent_mach")
 
     # ---- 3. verification panels
     fig, axs = plt.subplots(2, 2, figsize=hs.fs(11, 8.0), layout="constrained")
@@ -438,8 +359,9 @@ def make_figures():
     fig.set_layout_engine("none")   # fixed 1080 x 1350 canvas: margins set on the gridspec below
     gs = fig.add_gridspec(2, 1, height_ratios=[0.9, 0.8], hspace=0.3, top=0.9, bottom=0.1, left=0.13, right=0.88)
     ax = fig.add_subplot(gs[0])
-    m = draw_mach(ax, main, xlim=(-1.5, 3.0), ylim=(-1.25, 1.25))
-    mach_colorbar(fig, m, ax, location="right", fraction=0.03, pad=0.02, aspect=20)
+    m = draw_mach(ax, *solver_field(main), xlim=(-1.5, 3.0), ylim=(-1.25, 1.25), offsets=SEEDS[1::2])
+    ax.set_title("Mach number field (white line: $M$ = 1)", fontsize=hs.current().font_pt)
+    ff.colorbar(fig, m, ax, location="right", fraction=0.03, pad=0.02, aspect=20)
     a2 = fig.add_subplot(gs[1])
     r = main
     th, Cp, Cf, Tw = n.wall_distributions(r)

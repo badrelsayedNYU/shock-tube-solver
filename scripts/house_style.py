@@ -6,8 +6,8 @@ line art at 600 dpi, uniform lettering across figures, SI or dual units, and no 
 figure that repeats the caption. Colour rules, which AIAA leaves open, follow Paul Tol's "muted"
 colour-blind-safe palette for lines (house default since 2026-12-17; TOL_MUTED / SERIES) and
 perceptually uniform colormaps (viridis, cividis, RdBu)
-for one-sided fields; Mach-type fields use the "sonic split" map (mach_split) with the sonic line
-drawn as a key iso-line (KEY_LINE), or turbo where the split hides detail (blunt bodies);
+for one-sided fields; Mach fields use the "thermal" map (mach_thermal) with a white M = 1 line
+(KEY_LINE) and the flow_field.py drawing style;
 jet, rainbow and hsv are refused.
 
 Usage
@@ -75,9 +75,6 @@ CMAP_SEQUENTIAL = "viridis"
 CMAP_SEQUENTIAL_CVD = "cividis"
 CMAP_DIVERGING = "RdBu_r"
 FORBIDDEN_CMAPS = {"jet", "rainbow", "hsv", "gist_rainbow", "nipy_spectral", "gist_ncar"}
-# turbo is allowed for Mach fields where the sonic split hides detail (e.g. blunt bodies with a
-# fast free stream). Draw the sonic line in white on a black casing over it: turbo is cyan near M = 1.
-KEY_LINE_TURBO = "white"
 
 
 @dataclass(frozen=True)
@@ -179,49 +176,25 @@ def cmap(name: str = CMAP_SEQUENTIAL):
     return mpl.colormaps[name]
 
 
-# Mach-type fields (and any field with a physical threshold): the "sonic split" map, the house default
-# since 2026-12-17. Subsonic is blue (dark navy at rest, light blue just below M = 1); supersonic runs
-# cream just above M = 1, a calm peach at the free stream and deep red at the highest Mach number.
-# The hard break at the threshold shows where the flow goes subsonic without reading the colour bar,
-# and the calm free stream keeps the eye on the shock layer and wake. One-sided fields with no
-# threshold (pressure, density, temperature) keep CMAP_SEQUENTIAL.
-SPLIT_SUB = ("#08306B", "#2F7EBC", "#A9D0EA")      # 0 -> threshold
-SPLIT_SUP = ("#FFF1C9", "#F6B48A", "#A50F15")      # threshold -> free stream -> max
-SPLIT_SUP_TOP = SPLIT_SUP[1]                        # free stream is always peach, also when it is the max
+# Mach fields (house default since 2026-12-18): cmocean's "thermal" colours (Thyng et al., 2016), the
+# look of recent NASA Langley wake figures. Lightness rises steadily with Mach number, so brighter is
+# always faster, also in greyscale. The colours are spread unevenly: 40% of them sit below M = 1 (25%
+# if linear), so a slow wake is not one flat navy. The scale itself stays linear in M.
+THERMAL = ("#042333", "#13306D", "#403891", "#6B4596", "#90548B", "#B8627D", "#DE7065", "#F68F46", "#F9B641", "#E8FA5B")
+KEY_LINE = "white"     # M = 1 iso-line; always draw it, the map has no break there
 
 
-def mach_split(vmax: float, free_stream: float | None = None, vmin: float = 0.0,
-               threshold: float = 1.0, n: int = 1024):
-    """Return (cmap, norm) for a Mach-type field on [vmin, vmax], split at `threshold`.
-
-    `free_stream` puts the calm peach tone at that value (default: middle of the supersonic range);
-    if it is at or near vmax (blunt bodies), the ramp ends at that same peach, so the free stream has
-    the same colour in every figure: cream just above M = 1, peach at the free stream, red only for
-    flow faster than the free stream.
-    """
-    from matplotlib.colors import LinearSegmentedColormap, Normalize, to_rgb
-    span = vmax - vmin
-    t = (threshold - vmin) / span
-    eps = 1e-6
-    sub = [(0.0, SPLIT_SUB[0]), (0.6 * t, SPLIT_SUB[1]), (t - eps, SPLIT_SUB[2])]
-    fs = free_stream if free_stream is not None else 0.5 * (threshold + vmax)
-    if fs >= vmax - 0.05 * span:
-        sup = [(t, SPLIT_SUP[0]), (1.0, SPLIT_SUP_TOP)]
-    else:
-        sup = [(t, SPLIT_SUP[0]), ((fs - vmin) / span, SPLIT_SUP[1]), (1.0, SPLIT_SUP[2])]
-    stops = [(x, to_rgb(c)) for x, c in sub + sup]
-    cm = LinearSegmentedColormap.from_list("mach_split", stops, N=n)
-    return cm, Normalize(vmin, vmax)
-
-
-# Key iso-line (sonic line, stall boundary, zero crossing): bright cyan core on a black casing, so it
-# reads on both the dark and the light end of any colour map. Pair it with a direct text label.
-KEY_LINE = "#2EE6FF"
-
-
-def key_line(width: float = 1.2):
-    """Path effects for a key iso-line drawn with color=KEY_LINE and linewidth=width."""
-    return [pe.Stroke(linewidth=width + 1.5, foreground="black"), pe.Normal()]
+def mach_thermal(free_stream: float, n: int = 1024):
+    """Return (cmap, norm) for a Mach field on [0, free_stream]. Faster flow takes the top colour:
+    pass extend="max" to the colour bar if there is any."""
+    import numpy as np
+    from matplotlib.colors import LinearSegmentedColormap, Normalize
+    if free_stream <= 1:
+        raise ValueError("mach_thermal needs a supersonic free stream")
+    above = 1 + (free_stream - 1) * np.array([1 / 3, 2 / 3, 1])
+    t = np.interp(np.linspace(0, free_stream, n), [0, 0.3, 0.6, 1, *above], [0, 0.14, 0.27, 0.40, 0.62, 0.81, 1])
+    thermal = LinearSegmentedColormap.from_list("thermal", THERMAL, N=n)
+    return LinearSegmentedColormap.from_list("mach_thermal", thermal(t), N=n), Normalize(0, free_stream)
 
 
 def halo(width: float = 2.5, color: str = "white"):

@@ -72,7 +72,7 @@ That is 9000 iterations in about 14.5 min of wall time, on 4 cores.
 - `fluent_field.csv`: cell-centre x, y, Mach number, pressure, density, x and y velocity, and temperature for all 40960 cells.
 - `fluent_drag.txt`: the force report, the Cd history at key iterations, the final residuals and the derived quantities above.
 - `fluent_residuals.png`: the residual and Cd history.
-- `fluent_mach.png`: the Mach contour, plotted from `fluent_field.csv`.
+- `fluent_mach.png`: the Mach field with streamlines, plotted from `fluent_field.csv` by `scripts/cylinder_ns.py --figures`.
 
 The case and data files (`cyl_M4_1st.cas/dat.h5`, `cyl_M4_2nd.cas/dat.h5`), the Fluent transcript and the PyFluent scripts are kept on the
 desktop in `D:\ANSYS Hub\CFD\ShockTubeSolver_cylinder_M4`. None of them are in git.
