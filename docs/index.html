@@ -277,7 +277,7 @@ td.hl { font-weight: 600; }
       </div>
 
       <div class="bb-grid">
-        <canvas id="bbField" aria-label="Mach number field around the cylinder, with the sonic line and Billig's shock shape"></canvas>
+        <canvas id="bbField" aria-label="Mach number field around the cylinder, with streamlines, the sonic line and Billig's shock shape"></canvas>
         <div class="bb-side">
           <canvas id="bbStand" aria-label="Shock standoff distance against Mach number, with Billig's correlation"></canvas>
           <canvas id="bbRes" aria-label="Density residual history"></canvas>
@@ -1358,7 +1358,7 @@ self.onmessage = e => {
   const R = BB.solve(M, { Ni, Nj, flux, maxIters, progressEvery: 50,
     onProgress: (it, r) => postMessage({ type: "progress", it, res: r }),
     snapshotEvery: 250, onSnapshot: (it, m) => postMessage({ type: "snap", it, mach: Float32Array.from(m) }) });
-  postMessage({ type: "done", M, Ni, Nj, flux, mach: Float32Array.from(BB.machField(R)), standoff: BB.standoff(R),
+  postMessage({ type: "done", M, Ni, Nj, flux, mach: Float32Array.from(BB.machField(R)), u: R.W[1], v: R.W[2], standoff: BB.standoff(R),
     p0: BB.stagnationPressure(R), iterations: R.iterations, converged: R.converged, outputsSteady: R.outputsSteady,
     diverged: R.diverged, ms: R.ms, residuals: Float32Array.from(R.residuals) });
 };`;
@@ -1401,7 +1401,7 @@ self.onmessage = e => {
     // Fallback when workers are unavailable: run on the main thread after the status paints.
     setTimeout(() => {
       const R = BB.solve(job.M, { ...job, onProgress: (it, r) => { live.res.push([it, r]); live.it = it; } });
-      onMsg({ data: { type: "done", ...job, mach: BB.machField(R), standoff: BB.standoff(R), p0: BB.stagnationPressure(R),
+      onMsg({ data: { type: "done", ...job, mach: BB.machField(R), u: R.W[1], v: R.W[2], standoff: BB.standoff(R), p0: BB.stagnationPressure(R),
         iterations: R.iterations, converged: R.converged, outputsSteady: R.outputsSteady, diverged: R.diverged, ms: R.ms, residuals: R.residuals } });
     }, 30);
   }
@@ -1454,7 +1454,7 @@ self.onmessage = e => {
       p = "At low Mach number the bow shock is weak enough that HLLC usually behaves. Try Mach 6 to see it fail.";
     } else {
       h = `Bow shock on a cylinder at Mach ${S.M}`;
-      p = "A detached bow shock stands ahead of the nose. Inside the white sonic line (labelled M = 1) the flow is subsonic; around the shoulders it accelerates back to supersonic. The dashed line is Billig's empirical shock shape.";
+      p = "A detached bow shock stands ahead of the nose. Inside the white sonic line (labelled M = 1) the flow is subsonic; around the shoulders it accelerates back to supersonic. Black lines are streamlines; the dashed line is Billig's empirical shock shape.";
     }
     note.querySelector("h2").textContent = h; note.querySelector("p").textContent = p;
     note.classList.toggle("warn", warn);
@@ -1518,7 +1518,7 @@ self.onmessage = e => {
 
   function current() {
     if (live) return { M: live.M, grid: live.grid, mach: live.mach, res: live.res.map(p => p[1]), resIt: live.res.map(p => p[0]), running: true };
-    if (run) return { M: run.M, grid: run.grid, mach: run.mach, res: Array.from(run.residuals), resIt: null, running: false, standoff: run.standoff, flux: run.flux };
+    if (run) return { M: run.M, grid: run.grid, mach: run.mach, u: run.u, v: run.v, res: Array.from(run.residuals), resIt: null, running: false, standoff: run.standoff, flux: run.flux };
     return null;
   }
 
@@ -1619,6 +1619,30 @@ self.onmessage = e => {
     return out;
   }
 
+  // Streamlines from the inflow edge, midpoint steps of length ds; same look as scripts/flow_field.py
+  function streamlines(g, cur, x0, yMax, ds = 0.02) {
+    const rs = shockRadii(g, cur.mach, cur.M), rO = g.r[g.Ni], lines = [];
+    const dir = (x, y) => {
+      const rr = Math.hypot(x, y);
+      if (rr > rO) return [1, 0];
+      const th = Math.atan2(y, -x), u = sampleMach(g, cur.u, rs, rr, th), v = sampleMach(g, cur.v, rs, rr, th), q = Math.hypot(u, v);
+      return q > 1e-6 * cur.M ? [u / q, v / q] : null;
+    };
+    for (const k of [0.05, 0.25, 0.5, 0.8, 1.15, 1.55, 2, 2.5, 3.05, 3.65, 4.3, 5]) for (const side of [1, -1]) {
+      if (k >= yMax) continue;
+      let x = x0, y = side * k; const line = [[x, y]];
+      for (let n = 0; n < 2000 && x < 0; n++) {
+        const a = dir(x, y), b = a && dir(x + 0.5 * ds * a[0], y + 0.5 * ds * a[1]);
+        if (!b) break;
+        x += ds * b[0]; y += ds * b[1];
+        if (Math.hypot(x, y) < 1 || Math.abs(y) > yMax) break;
+        line.push([x, y]);
+      }
+      lines.push(line);
+    }
+    return lines;
+  }
+
   function drawField(C, cur) {
     const { ctx, w, h } = setup($("bbField"));
     if (!cur) return;
@@ -1647,6 +1671,18 @@ self.onmessage = e => {
     const mach = cur.mach;
     const fx0 = X(x0), fy0 = Y(y1), fw = (x1 - x0) * s, fh = (y1 - y0) * s;
     ctx.drawImage(fieldImage(g, mach, M, vmax, x0, y1, s, fw, fh), fx0, fy0, fw, fh);
+    if (cur.u) {                                             // finished runs only
+      ctx.strokeStyle = "#000000"; ctx.lineWidth = 0.9; ctx.lineJoin = "round"; ctx.beginPath();
+      for (const line of streamlines(g, cur, x0, y1)) {
+        line.forEach(([x, y], n) => n ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y)));
+        for (let n = 30; n < line.length; n += 50) {         // open arrowheads, one per R of path
+          const [ax, ay] = line[n - 1], [bx, by] = line[n], t = Math.atan2(ay - by, bx - ax), px = X(bx), py = Y(by);
+          ctx.moveTo(px - 5 * Math.cos(t - 0.45), py - 5 * Math.sin(t - 0.45)); ctx.lineTo(px, py);
+          ctx.lineTo(px - 5 * Math.cos(t + 0.45), py - 5 * Math.sin(t + 0.45));
+        }
+      }
+      ctx.stroke();
+    }
     // sonic line: marching squares on a 4x bilinear refinement of the cell-centre lattice
     let sonicTop = null;
     if (mach) {
@@ -1671,7 +1707,7 @@ self.onmessage = e => {
     ctx.setLineDash([]); ctx.strokeStyle = "rgba(255,255,255,0.85)"; ctx.lineWidth = 3.6; ctx.stroke();
     ctx.setLineDash([6, 4]); ctx.strokeStyle = "#000000"; ctx.lineWidth = 1.8; ctx.stroke(); ctx.setLineDash([]);
     // cylinder
-    ctx.fillStyle = C.chip; ctx.strokeStyle = C.ink; ctx.lineWidth = 1.2; ctx.beginPath();
+    ctx.fillStyle = "#9A9A9A"; ctx.strokeStyle = "#000000"; ctx.lineWidth = 1.2; ctx.beginPath();
     for (let k = 0; k <= 60; k++) { const t = -Math.PI / 2 + Math.PI * k / 60; const px = X(-Math.cos(t)), py = Y(Math.sin(t)); k ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
     ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.restore();
