@@ -7,8 +7,8 @@ figure that repeats the caption. Colour rules, which AIAA leaves open, follow Pa
 colour-blind-safe palette for lines (house default since 2026-12-17; TOL_MUTED / SERIES) and
 perceptually uniform colormaps (viridis, cividis, RdBu)
 for one-sided fields; Mach fields use the "thermal" map (mach_thermal) with a white M = 1 line
-(KEY_LINE) and the flow_field.py drawing style;
-jet, rainbow and hsv are refused.
+(KEY_LINE) and the drawing style of shock-tube-solver's scripts/flow_field.py; other fields with a
+threshold (Cp, signed quantities) use the "sonic split" map (mach_split); jet, rainbow and hsv are refused.
 
 Usage
 -----
@@ -195,6 +195,48 @@ def mach_thermal(free_stream: float, n: int = 1024):
     t = np.interp(np.linspace(0, free_stream, n), [0, 0.3, 0.6, 1, *above], [0, 0.14, 0.27, 0.40, 0.62, 0.81, 1])
     thermal = LinearSegmentedColormap.from_list("thermal", THERMAL, N=n)
     return LinearSegmentedColormap.from_list("mach_thermal", thermal(t), N=n), Normalize(0, free_stream)
+
+
+# Other fields with a physical threshold (Cp about 0, signed quantities): the "sonic split" map B.
+# Blue below the threshold, cream to red above it, with a hard break at the threshold. Mach fields use
+# mach_thermal above; mach_split keeps its name so older scripts still run.
+SPLIT_SUB = ("#08306B", "#2F7EBC", "#A9D0EA")      # 0 -> threshold
+SPLIT_SUP = ("#FFF1C9", "#F6B48A", "#A50F15")      # threshold -> free stream -> max
+SPLIT_SUP_TOP = SPLIT_SUP[1]                        # free stream is always peach, also when it is the max
+
+
+def mach_split(vmax: float, free_stream: float | None = None, vmin: float = 0.0,
+               threshold: float = 1.0, n: int = 1024):
+    """Return (cmap, norm) for a Mach-type field on [vmin, vmax], split at `threshold`.
+
+    `free_stream` puts the calm peach tone at that value (default: middle of the supersonic range);
+    if it is at or near vmax (blunt bodies), the ramp ends at that same peach, so the free stream has
+    the same colour in every figure: cream just above M = 1, peach at the free stream, red only for
+    flow faster than the free stream.
+    """
+    from matplotlib.colors import LinearSegmentedColormap, Normalize, to_rgb
+    span = vmax - vmin
+    t = (threshold - vmin) / span
+    eps = 1e-6
+    sub = [(0.0, SPLIT_SUB[0]), (0.6 * t, SPLIT_SUB[1]), (t - eps, SPLIT_SUB[2])]
+    fs = free_stream if free_stream is not None else 0.5 * (threshold + vmax)
+    if fs >= vmax - 0.05 * span:
+        sup = [(t, SPLIT_SUP[0]), (1.0, SPLIT_SUP_TOP)]
+    else:
+        sup = [(t, SPLIT_SUP[0]), ((fs - vmin) / span, SPLIT_SUP[1]), (1.0, SPLIT_SUP[2])]
+    stops = [(x, to_rgb(c)) for x, c in sub + sup]
+    cm = LinearSegmentedColormap.from_list("mach_split", stops, N=n)
+    return cm, Normalize(vmin, vmax)
+
+
+# Key iso-line on the split map (stall boundary, zero crossing): bright cyan core on a black casing, so it
+# reads on both the dark and the light end of any colour map. Pair it with a direct text label.
+KEY_LINE_SPLIT = "#2EE6FF"
+
+
+def key_line(width: float = 1.2):
+    """Path effects for a key iso-line drawn with color=KEY_LINE_SPLIT and linewidth=width."""
+    return [pe.Stroke(linewidth=width + 1.5, foreground="black"), pe.Normal()]
 
 
 def halo(width: float = 2.5, color: str = "white"):
