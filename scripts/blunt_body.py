@@ -74,7 +74,8 @@ def main():
     np.savez_compressed(CACHE, Ni=Ni, Nj=Nj, sweep=np.array(sweep),
                         **{f"{k}_M{M:g}": v for M, r in keep.items()
                            for k, v in (("xc", r.grid.xc), ("yc", r.grid.yc),
-                                        ("mach", b.mach_field(r)), ("res", r.residuals))})
+                                        ("mach", b.mach_field(r)), ("u", r.W[1]), ("v", r.W[2]),
+                                        ("res", r.residuals))})
     make_figures()
 
 
@@ -117,63 +118,26 @@ def make_figures():
 
 
 def draw_mach_field(ax, c):
-    """Mach-number field at M = 4 with sonic line, Billig shock and the cylinder. Returns the mappable.
-
-    Colormap: the house "sonic split" map. Subsonic flow is blue, supersonic flow cream to peach,
-    with a hard break at M = 1, so the subsonic pocket behind the shock reads at a glance; the free
-    stream sits at the calm peach end so the eye goes to the shock layer.
-    """
+    """Mach-number field at M = 4 with streamlines, M = 1 line, Billig shock and the cylinder. Returns the mappable."""
+    import flow_field as ff
     import house_style as hs
 
     s = hs.current().line_scale
-    xc, yc, mach = c["xc_M4"], c["yc_M4"], c["mach_M4"]
-    cmap, norm = hs.mach_split(4.04, free_stream=4.0)
-    # Upstream of the outer (inflow) boundary the flow is the undisturbed free stream, so the axes
-    # background takes the free-stream colour instead of leaving blank corners outside the grid arc.
-    ax.set_facecolor(cmap(norm(4.0)))
-    m = ax.pcolormesh(xc, yc, mach, shading="gouraud", cmap=cmap, norm=norm, rasterized=True)
-    # Sonic line traced on a 4x bilinear refinement of the cell-centre grid with a half-cell smoothing,
-    # so it is smooth rather than following each cell edge (shifts it by well under one cell); the
-    # plotted field itself is the raw cell data.
-    from scipy.ndimage import gaussian_filter, zoom
-    mf = gaussian_filter(zoom(mach, 4, order=1), 2.0, mode="nearest")
-    xf, yf = zoom(xc, 4, order=1), zoom(yc, 4, order=1)
-    cs = ax.contour(xf, yf, mf, levels=[1.0], colors=hs.KEY_LINE, linewidths=1.2 * s)
-    cs.set_path_effects(hs.key_line(1.2 * s))
+    # the last cell centres sit just upstream of the outflow plane x = 0, so stop the axes there
+    m = ff.draw(ax, c["xc_M4"], c["yc_M4"], c["mach_M4"], c["u_M4"], c["v_M4"], 1.0,
+                ff.seeds(-3.18, (0.05, 0.25, 0.5, 0.8, 1.15, 1.55, 2.0, 2.5)), (-3.2, -0.03), (-3.2, 3.2))
     yy = np.linspace(-3, 3, 200)
     ax.plot(b.billig_shock_shape(4.0, yy), yy, color="black", ls=(0, (4, 2)), lw=1.2 * s,
-            label="Billig (1967) shock shape", path_effects=hs.halo(2.8 * s, "white"))
-    th = np.linspace(-np.pi / 2, np.pi / 2, 200)
-    ax.fill(-np.cos(th), np.sin(th), color="#BDBDBD", ec="black", lw=0.8 * s)
-    j = np.argmin(np.abs(mach[:, :] - 1.0) + 10 * (np.abs(yc - 1.2) > 0.08) + 10 * (xc > -0.6))
-    xs, ys = xc.flat[j], yc.flat[j]
-    ax.annotate("$M$ = 1", xy=(xs, ys), xytext=(-3.05, 2.05), ha="left", va="center",
-                fontweight="bold",
-                bbox=dict(boxstyle="round,pad=0.25", fc="white", ec=hs.KEY_LINE, lw=1.4 * s),
-                arrowprops=dict(arrowstyle="-|>", color="black", lw=0.8 * s,
-                                shrinkA=2, shrinkB=1, mutation_scale=8 * s))
-    ax.set_aspect("equal")
-    ax.set_xlim(-3.2, 0.0)
-    ax.set_ylim(-3.2, 3.2)
-    ax.grid(False)
+            label="Billig (1967) shock shape", zorder=3)
+    ff.label(ax, m, "$\\mathbf{M = 1}$", (-2.6, 2.25), 4.0, point=(-1.15, 1.27), color="black")
     ax.set_xlabel("$x/R$")
     ax.set_ylabel("$y/R$")
     ax.legend(loc="lower left", framealpha=0.0, borderaxespad=0.4)
     return m
 
 
-def mach_colorbar(fig, m, ax, **kw):
-    import house_style as hs
-
-    cb = fig.colorbar(m, ax=ax, ticks=np.arange(0, 4.5, 1.0), **kw)
-    cb.set_label("Mach number $M$")
-    cb.ax.tick_params(direction="out", which="both")
-    cb.ax.minorticks_off()
-    cb.outline.set_linewidth(0.6 * hs.current().line_scale)
-    return cb
-
-
 def blunt_mach_figure(c, preset, out):
+    import flow_field as ff
     import house_style as hs
 
     if preset.startswith("linkedin"):
@@ -183,7 +147,7 @@ def blunt_mach_figure(c, preset, out):
         m = draw_mach_field(ax, c)
         ax.get_legend().remove()
         ax.plot([], [], color="black", ls=(0, (4, 2)), label="Billig (1967)")
-        mach_colorbar(fig, m, ax, location="bottom", fraction=0.05, pad=0.02, aspect=18)
+        ff.colorbar(fig, m, ax, location="bottom", fraction=0.05, pad=0.02, aspect=18)
         a2 = fig.add_subplot(gs[0, 1])
         sweep = c["sweep"]
         Ms = np.linspace(1.8, 9, 200)
@@ -208,7 +172,7 @@ def blunt_mach_figure(c, preset, out):
     else:
         fig, ax = plt.subplots(figsize=hs.figsize(preset, 1.4, width=4.4))
         m = draw_mach_field(ax, c)
-        mach_colorbar(fig, m, ax, fraction=0.08, pad=0.03, aspect=30)
+        ff.colorbar(fig, m, ax, fraction=0.08, pad=0.03, aspect=30)
         hs.title(ax, "Mach number field, $M_\\infty$ = 4")
     hs.save(fig, out, preset)
 
