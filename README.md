@@ -206,6 +206,37 @@ python scripts/blunt_body.py           # full grid study + Mach sweep, ~25 min
 python scripts/blunt_body.py --figures-only   # redraw the figures from the cached sweep, seconds
 ```
 
+## Extension: viscous flow round the whole cylinder (laminar Navier–Stokes)
+
+The Euler solver above stops at the shoulders and has no viscosity, so it cannot show what happens behind the body. `src/shocktube/ns2d.py` extends it in two ways. It uses a full 360° O-grid, so the wake is computed. It also adds the compressible laminar Navier–Stokes terms: Sutherland viscosity, heat conduction at Pr = 0.72, and an adiabatic no-slip wall. The test case is Mach 4 at Re_D = 1000, low enough that the flow is genuinely laminar, so no turbulence model is needed.
+
+![Mach number around a cylinder at M = 4, Re_D = 1000, with streamlines](figures/ns_cylinder_mach_M4.png)
+
+The flow separates at 158° from the stagnation point, and a pair of counter-rotating vortices sits behind the cylinder. Over the same grid, Euler and Navier–Stokes show very different wakes:
+
+![Euler and Navier–Stokes on the same grid](figures/ns_cylinder_euler_vs_ns.png)
+
+**Method.** The inviscid fluxes are the same as in the 2D Euler solver: MUSCL, then HLLC, switched to HLL at strong shocks to avoid the carbuncle. Viscous fluxes use Green–Gauss cell gradients with an edge-normal face correction. Time marching is SSP-RK2 in pseudo-time, with local steps bounded by both the convective and the viscous limits.
+
+**Verification.** The method was checked in two ways:
+- a three-grid study, refined by √2 in each direction;
+- an Ansys Fluent 2026 R1 laminar run on the identical mesh.
+
+| | Standoff Δ/R | Separation | Recirculation L/R | C_d |
+|---|---|---|---|---|
+| This solver, fine grid | 0.619 | 158.1° | 0.545 | 1.428 |
+| This solver, medium grid | 0.619 | 158.1° | 0.539 | 1.427 |
+| Ansys Fluent, medium mesh | 0.618 | 158.2° | 0.536 | 1.440 |
+
+Standoff, separation, recirculation length and pressure drag agree with Fluent to within 0.6 %, and total drag to within 0.9 %. Fluent reports about 11 % more skin-friction drag. Computed from Fluent's own velocity field, though, the skin friction matches this solver within 0.6 % at every angle and the friction drag is identical (0.118), so the flows are the same and the gap comes from how Fluent reports wall shear. Details are in [verification/fluent_cylinder_M4](verification/fluent_cylinder_M4/README.md).
+
+![Wall pressure, skin friction, stagnation line and wake axis: three grids and Fluent](figures/ns_cylinder_verification.png)
+
+```bash
+python scripts/cylinder_ns.py --run medium   # one grid: about 8 h on one desktop core (coarse ~3.5 h, fine ~23 h)
+python scripts/cylinder_ns.py --figures      # tables and figures from the saved results, seconds
+```
+
 ## Takeaways
 
 **Which scheme I would choose: HLLC with van Leer reconstruction and SSP-RK2.** HLLC matches Roe's accuracy on every test that both complete (within 10% in L1, and contact widths within one cell) and was the only sharp-contact flux that survived all four problems: it needs no entropy fix at sonic points and stays positive near vacuum, where Roe breaks on its first step. Among the limiters, superbee gives the lowest error on Sod, but it does so by over-steepening. It squares off smooth profiles (its order on the smooth wave is 1.85 against van Leer's 2.01) and overshoots internal energy at contacts. Van Leer is the better default when the solution mixes smooth regions and discontinuities, which is the situation in real aerodynamic flows. Rusanov remains useful as a fallback flux in the strongest shocks because it is the most dissipative and the simplest, but its contact smearing rules it out as the primary flux in this comparison.
