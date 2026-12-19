@@ -50,9 +50,9 @@ def run(name):
     t0 = time.perf_counter()
     done_before, W0, prev_res = 0, None, np.array([])
     if partial.exists() and name != "euler":
-        c = np.load(partial)
-        W0, done_before, prev_res = c["W"].astype(float), int(c["iterations"]), c["residuals"]
-        t0 -= float(c["seconds"])
+        with np.load(partial) as c:   # closed before the end-of-run unlink (Windows locks open files)
+            W0, done_before, prev_res = c["W"].astype(float), int(c["iterations"]), c["residuals"].copy()
+            t0 -= float(c["seconds"])
         print(f"resuming {name} from iteration {done_before}", flush=True)
     else:
         e = n.solve(n.Gas(M_INF, None), grid, max_iters=4000, tol=1e-6, first_order_iters=1500,
@@ -240,11 +240,11 @@ def _labels(ax, r, M, xc, yc, s):
     # bow shock: pressure midpoint along the ray at about 45 deg
     xs, ys = shock_trace(r)
     k = np.argmin(np.abs(ys - 0.55))
-    _label(ax, "bow shock", (xs[k], ys[k]), (-1.25, 0.95), s)
+    _label(ax, "bow shock", (xs[k], ys[k]), (-1.0, 0.95), s)
     # sonic line: a point on the M = 1 contour in the lower shock layer
     sel = (np.abs(M - 1.0) < 0.05) & (yc < -0.3) & (xc < -0.3)
     j = np.argmin(np.where(sel, yc, 9))
-    _label(ax, "$M$ = 1", (xc.flat[j], yc.flat[j]), (-1.2, -0.95), s, key=True)
+    _label(ax, "$M$ = 1", (xc.flat[j], yc.flat[j]), (-1.05, -0.95), s, key=True)
     # separation point on the upper wall
     th = np.radians(n.separation_angle(r))
     _label(ax, "separation", (-0.5 * np.cos(th), 0.5 * np.sin(th)), (0.45, 0.95), s)
@@ -379,7 +379,18 @@ def make_figures():
     # ---- 4. convergence history
     fig, ax = plt.subplots(figsize=hs.fs(7, 3.6))
     for k, r in res.items():
-        ax.semilogy(np.arange(1, r.residuals.size + 1), r.residuals, color=cols[k], ls=dash[k], lw=0.8, label=k)
+        res_k = np.asarray(r.residuals, float).copy()
+        # A resumed run normalizes its residual by its own first iteration, so the curve jumps at the
+        # restart. Rescale the resumed part to continue from the last value before it, and mark it.
+        jump = np.flatnonzero(res_k[1:] / np.maximum(res_k[:-1], 1e-300) > 50.0)
+        for j in jump[::-1]:
+            if j > 1000:
+                res_k[j + 1:] *= res_k[j] / res_k[j + 1]
+                ax.axvline(j + 1, color=hs.GREY, lw=0.6, ls=":")
+                ax.annotate(f"{k} restarted\n(rescaled to join)", xy=(j + 1, res_k[j] * 3), xytext=(-6, 0),
+                            textcoords="offset points", ha="right", va="bottom", color=hs.GREY,
+                            fontsize="small")
+        ax.semilogy(np.arange(1, res_k.size + 1), res_k, color=cols[k], ls=dash[k], lw=0.8, label=k)
     ax.set(xlabel="Iteration (Navier-Stokes phase)", ylabel="Density residual (relative)")
     ax.legend()
     hs.title(ax, "Convergence history")
@@ -389,7 +400,8 @@ def make_figures():
     # ---- 5. LinkedIn
     hs.use("linkedin")
     fig = plt.figure(figsize=hs.figsize("linkedin"))
-    gs = fig.add_gridspec(2, 1, height_ratios=[1.25, 1.0], hspace=0.32)
+    fig.set_layout_engine("none")   # fixed 1080 x 1350 canvas: margins set on the gridspec below
+    gs = fig.add_gridspec(2, 1, height_ratios=[0.9, 0.8], hspace=0.3, top=0.9, bottom=0.1, left=0.13, right=0.88)
     ax = fig.add_subplot(gs[0])
     m = draw_mach(ax, main, xlim=(-1.5, 3.0), ylim=(-1.25, 1.25))
     mach_colorbar(fig, m, ax, location="right", fraction=0.03, pad=0.02, aspect=20)
@@ -398,14 +410,15 @@ def make_figures():
     th, Cp, Cf, Tw = n.wall_distributions(r)
     up = th >= 0
     a2.plot(th[up], Cf[up], color=hs.TOL_MUTED["indigo"], lw=2.2, label="This solver")
-    a2.plot(wall["theta"][up], wall["Cf"][up], ls="none", marker="o", ms=6, mfc="white", mec="black",
+    fu = wall["theta"] >= 0
+    a2.plot(wall["theta"][fu], wall["Cf"][fu], ls="none", marker="o", ms=6, mfc="white", mec="black",
             mew=1.2, markevery=4, label="Ansys Fluent")
     a2.axhline(0, color="black", lw=0.8)
     a2.set(xlabel="Angle from stagnation point (deg)", ylabel="Skin friction $C_f$", xlim=(0, 180))
     a2.legend(loc="upper right")
     a2.set_title("Wall shear: separation where $C_f$ crosses zero", fontsize=hs.current().font_pt)
     fig.suptitle("Mach 4 flow past a cylinder:\nmy Navier-Stokes solver vs. Ansys Fluent")
-    fig.text(0.99, 0.003, "github.com/badrelsayedNYU/shock-tube-solver", ha="right", va="bottom",
+    fig.text(0.99, 0.006, "github.com/badrelsayedNYU/shock-tube-solver", ha="right", va="bottom",
              color=hs.GREY, fontsize=hs.current().font_pt - 4)
     legend_check.finalize(fig)
     hs.save(fig, FIG / "social" / "linkedin_ns_cylinder_M4", "linkedin")
