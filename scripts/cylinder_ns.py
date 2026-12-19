@@ -1,6 +1,6 @@
 """Laminar Mach 4 flow round a whole cylinder (Re_D = 1000): runs, grid study, Fluent cross-check, figures.
 
-    python scripts/cylinder_ns.py --run medium     # one grid (coarse ~40 min, medium ~2 h, fine ~6 h)
+    python scripts/cylinder_ns.py --run medium     # one grid (coarse ~3.5 h, medium ~8 h, fine ~23 h on one core)
     python scripts/cylinder_ns.py --run euler      # inviscid solution on the medium grid, for comparison
     python scripts/cylinder_ns.py --figures        # tables and figures from the saved results
 
