@@ -190,23 +190,57 @@ def _wrap(a):
     return np.concatenate([a, a[:, :1]], axis=1)
 
 
+SCHEME = "B"   # "B": house sonic split; "turbo": CFD-style one-sided map for comparison
+MACH_TICKS = [0, 0.1, 0.25, 0.5, 1, 2, 3, 4]
+
+
+def mach_scheme():
+    """(cmap, norm) for the Mach fields. M = 1 sits in the middle of the colour bar and the subsonic
+    half is stretched toward low speed (square root), so the slow wake is not one flat navy; the
+    supersonic half is linear up to the free stream. Colours only: the data are not changed."""
+    import house_style as hs
+    from matplotlib.colors import FuncNorm
+    import matplotlib as mpl
+
+    vmax = M_INF + 0.04
+
+    def fwd(m):
+        m = np.asarray(m, float)
+        return np.where(m < 1, 0.5 * np.sqrt(np.clip(m, 0, 1)), 0.5 + 0.5 * (m - 1) / (vmax - 1))
+
+    def inv(t):
+        t = np.asarray(t, float)
+        return np.where(t < 0.5, (2 * t) ** 2, 1 + (2 * t - 1) * (vmax - 1))
+
+    norm = FuncNorm((fwd, inv), vmin=0, vmax=vmax)
+    if SCHEME == "turbo":
+        return mpl.colormaps["turbo"], norm
+    cmap, _ = hs.mach_split(2.0, free_stream=2.0, threshold=1.0)   # split at the middle of the map
+    return cmap, norm
+
+
 def draw_mach(ax, r, labels=True, xlim=(-1.6, 3.0), ylim=(-1.3, 1.3)):
-    """Mach field in units of D, house 'sonic split' map, cyan sonic line, feature labels."""
+    """Mach field in units of D, house 'sonic split' map, cyan sonic line, bow shock line, labels."""
     import house_style as hs
     from scipy.ndimage import gaussian_filter, zoom
 
     s = hs.current().line_scale
     M = n.mach_field(r)
     xc, yc = r.grid.xc / 2.0, r.grid.yc / 2.0
-    cmap, norm = hs.mach_split(M_INF + 0.04, free_stream=M_INF)
+    cmap, norm = mach_scheme()
     ax.set_facecolor(cmap(norm(M_INF)))
     m = ax.pcolormesh(_wrap(xc), _wrap(yc), _wrap(M), shading="gouraud", cmap=cmap, norm=norm,
                       rasterized=True)
     # sonic line on a 3x bilinear refinement with light smoothing (well under a cell)
     mf = gaussian_filter(zoom(_wrap(M), 3, order=1), 1.2, mode="nearest")
     xf, yf = zoom(_wrap(xc), 3, order=1), zoom(_wrap(yc), 3, order=1)
-    cs = ax.contour(xf, yf, mf, levels=[1.0], colors=hs.KEY_LINE, linewidths=1.25 * s)
+    key = hs.KEY_LINE_TURBO if SCHEME == "turbo" else hs.KEY_LINE
+    cs = ax.contour(xf, yf, mf, levels=[1.0], colors=key, linewidths=1.25 * s)
     cs.set_path_effects(hs.key_line(1.25 * s))
+    # bow shock: pressure midpoint traced along each windward ray
+    xs, ys = shock_trace(r)
+    o = np.argsort(ys)
+    ax.plot(xs[o], ys[o], color="0.1", lw=0.9 * s, zorder=2)
     t = np.linspace(0, 2 * np.pi, 300)
     ax.fill(0.5 * np.cos(t), 0.5 * np.sin(t), color="#BDBDBD", ec="black", lw=0.8 * s, zorder=3)
     ax.set_aspect("equal")
@@ -224,7 +258,7 @@ def _label(ax, text, xy, xytext, s, key=False):
     import house_style as hs
     import matplotlib.patheffects as pe
 
-    ec = hs.KEY_LINE if key else "0.25"
+    ec = ("black" if SCHEME == "turbo" else hs.KEY_LINE) if key else "0.25"
     ax.annotate(text, xy=xy, xytext=xytext, ha="center", va="center",
                 fontweight="bold" if key else "normal",
                 bbox=dict(boxstyle="round,pad=0.25", fc="white", ec=ec, lw=(1.4 if key else 0.6) * s),
@@ -276,8 +310,9 @@ def shock_trace(r):
 def mach_colorbar(fig, m, ax, **kw):
     import house_style as hs
 
-    cb = fig.colorbar(m, ax=ax, ticks=np.arange(0, 4.5, 1.0), **kw)
-    cb.set_label("Mach number $M$")
+    cb = fig.colorbar(m, ax=ax, ticks=MACH_TICKS, **kw)
+    cb.ax.set_yticklabels([f"{t:g}" for t in MACH_TICKS])
+    cb.set_label("Mach number $M$ (stretched below 1)")
     cb.ax.minorticks_off()
     cb.outline.set_linewidth(0.6 * hs.current().line_scale)
     return cb
@@ -318,7 +353,7 @@ def make_figures():
     # ---- 1. Mach field
     fig, ax = plt.subplots(figsize=hs.fs(9.0, 5.4))
     m = draw_mach(ax, main)
-    mach_colorbar(fig, m, ax, fraction=0.035, pad=0.02, aspect=28)
+    mach_colorbar(fig, m, None, cax=ax.inset_axes([1.02, 0, 0.025, 1]))
     hs.title(ax, "Mach 4 flow past a cylinder, laminar Navier-Stokes, $Re_D$ = 1000")
     legend_check.finalize(fig)
     hs.save(fig, FIG / "ns_cylinder_mach_M4")
