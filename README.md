@@ -1,12 +1,14 @@
 # Euler Solver: Shock Tube & 2D Blunt Body
 
+[![tests](https://github.com/badrelsayedNYU/shock-tube-solver/actions/workflows/tests.yml/badge.svg)](https://github.com/badrelsayedNYU/shock-tube-solver/actions/workflows/tests.yml)
+
 **[▶ Try it in your browser](https://badrelsayednyu.github.io/shock-tube-solver/)** — interactive version that runs the same models live: the 1D shock tube and the [2D blunt body](https://badrelsayednyu.github.io/shock-tube-solver/#blunt-body).
 
 **[1D numerical studies](https://badrelsayednyu.github.io/shock-tube-solver/studies.html)** runs grid convergence, all 12 flux/limiter combinations, and mass, momentum and energy budgets with CSV export. Conservation uses time-integrated boundary fluxes with the same stage weights as the solver; failed runs are reported without final-time error metrics. The studies reuse the lab solver, extracted by `python scripts/build_studies_core.py`, with 15 additional browser-model tests (`node --test tests/test_browser_studies.cjs`).
 
 A finite-volume, shock-capturing solver for the one-dimensional compressible Euler equations, validated against an exact Riemann solver. It compares three numerical fluxes (Rusanov, Roe, HLLC) and four reconstructions (first order, minmod, van Leer, superbee) for accuracy, convergence, cost, and how sharply each one resolves shocks, contact discontinuities and expansion fans. It also documents two well-known ways the Roe solver fails.
 
-*Badr Elsayed. Python 3.11+ / NumPy, fully vectorized; 65 automated tests (57 for the 1D solver, 8 for the 2D blunt-body extension).*
+*Badr Elsayed. Python 3.11+ / NumPy, fully vectorized; 76 pytest tests (58 for the 1D solver, 18 for the 2D Euler and Navier–Stokes extensions) plus 15 browser-model tests. MIT license.*
 
 ![Sod shock tube: first- vs. second-order HLLC against the exact solution](figures/sod_first_vs_second_order.png)
 
@@ -196,9 +198,9 @@ The same building blocks (MUSCL reconstruction, approximate Riemann fluxes, SSP-
 
 ![Shock standoff against Billig's correlation](figures/blunt_standoff.png)
 
-The stagnation pressure matches the exact value to 0.2% or better up to M = 6. The standoff distance is grid-independent (0.703, 0.701 and 0.697 on 32 × 48, 64 × 96 and 128 × 192 grids at M = 3) and lies above Billig's correlation by about 7% at M = 2–3, closing to within 1–2% at M = 6–8. Because refinement does not move it, the remaining gap at low Mach number is a difference between this inviscid model and the experimental correlation rather than a discretization error. At M = 8 the residual stalls before the convergence target and the stagnation pressure is 1.5% low, so that point is less reliable than the others.
+The stagnation pressure matches the exact value to 0.2% or better up to M = 6. The standoff distance is grid-independent (0.703, 0.701 and 0.697 on 32 × 48, 64 × 96 and 128 × 192 grids at M = 3) and lies above Billig's correlation by about 7% at M = 2–3, closing to within 1–2% at M = 6–8. Because refinement does not move it, the remaining gap at low Mach number is a difference between this inviscid model and the experimental correlation rather than a discretization error. The M = 2, 3 and 8 runs stopped at the 9 000-iteration cap before reaching the convergence target (the iteration counts are in [results/blunt_body.md](results/blunt_body.md)). At M = 8 the stagnation pressure is also 1.5% low, so that point is less reliable than the others.
 
-**A 2D failure mode: HLLC and the carbuncle.** HLLC was the best flux in 1D, but on the blunt body at M = 6 it never converges: the residual stalls near 3 × 10⁻², a disturbance appears along the stagnation line just behind the shock, and the stagnation pressure comes out 4.5% above the exact value. This is the start of the well-known carbuncle instability of contact-resolving fluxes at strong, grid-aligned shocks. HLL, which has no contact wave and is more dissipative there, converges cleanly to −0.16% on the same case. The 2D default is therefore HLL; a practical next step is a hybrid that switches HLLC to HLL only near strong shocks.
+**A 2D failure mode: HLLC and the carbuncle.** HLLC was the best flux in 1D, but on the blunt body at M = 6 it never converges: the residual stalls near 3 × 10⁻², a disturbance appears along the stagnation line just behind the shock, and the stagnation pressure comes out 4.5% above the exact value. This is the start of the well-known carbuncle instability of contact-resolving fluxes at strong, grid-aligned shocks. HLL, which has no contact wave and is more dissipative there, converges cleanly to −0.16% on the same case. The 2D default here is therefore HLL. The Navier–Stokes solver below (`ns2d.py`) uses the hybrid: HLLC everywhere except next to strong pressure jumps, where it switches to HLL.
 
 ```bash
 python scripts/blunt_body.py --quick   # coarse grid study + Mach sweep, ~3 min
@@ -228,7 +230,7 @@ The flow separates at 158° from the stagnation point, and a pair of counter-rot
 | This solver, medium grid | 0.619 | 158.1° | 0.539 | 1.427 |
 | Ansys Fluent, medium mesh | 0.618 | 158.2° | 0.536 | 1.440 |
 
-Standoff, separation, recirculation length and pressure drag agree with Fluent to within 0.6 %, and total drag to within 0.9 %. Fluent reports about 11 % more skin-friction drag. Computed from Fluent's own velocity field, though, the skin friction matches this solver within 0.6 % at every angle and the friction drag is identical (0.118), so the flows are the same and the gap comes from how Fluent reports wall shear. Details are in [verification/fluent_cylinder_M4](verification/fluent_cylinder_M4/README.md).
+On the same (medium) mesh, standoff, separation, recirculation length and pressure drag agree with Fluent to within 0.6 %, and total drag to within 0.9 %. (The fine-grid recirculation length, 0.545, is 1.7 % above Fluent's medium-mesh value.) Fluent reports about 11 % more skin-friction drag. Computed from Fluent's own velocity field, though, the skin friction matches this solver within 0.6 % at every angle and the friction drag is identical (0.118), so the flows are the same and the gap comes from how Fluent reports wall shear. Details are in [verification/fluent_cylinder_M4](verification/fluent_cylinder_M4/README.md).
 
 ![Wall pressure, skin friction, stagnation line and wake axis: three grids and Fluent](figures/ns_cylinder_verification.png)
 
@@ -243,7 +245,7 @@ python scripts/cylinder_ns.py --figures      # tables and figures from the saved
 
 **What I would build next.**
 1. **Quasi-1D nozzle flow:** add the area-variation source term and capture a normal shock in a converging–diverging nozzle, validated against the isentropic and normal-shock relations. This is the first step toward internal-flow problems such as inlets and scramjet isolators.
-2. **More two-dimensional problems:** the blunt-body extension above is a start; next are oblique shocks on a supersonic wedge, the double Mach reflection, and a hybrid HLLC/HLL flux that avoids the carbuncle.
+2. **More two-dimensional problems:** the blunt-body extension above is a start; next are oblique shocks on a supersonic wedge and the double Mach reflection, run with the hybrid HLLC/HLL flux already used in `ns2d.py`.
 3. **Higher order:** WENO5 reconstruction compared against MUSCL, plus the Shu–Osher shock/entropy-wave problem, where resolving small-scale structure behind a shock separates the schemes.
 4. **Real-gas effects:** a variable-γ or equilibrium-air equation of state, which matters in hypersonic flow (roughly Mach 5 and above), where vibrational excitation and dissociation break the calorically perfect gas assumption.
 
@@ -252,7 +254,7 @@ python scripts/cylinder_ns.py --figures      # tables and figures from the saved
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
-pytest                                   # 65 tests
+pytest                                   # 1D and 2D test suite, about 20 s
 python scripts/make_figures.py           # every figure in figures/ and table in results/ (~30 s)
 python scripts/run_case.py --case sod --flux hllc --limiter vanleer --N 400 --plot sod.png
 ```
@@ -266,9 +268,18 @@ src/shocktube/
   solver.py          finite-volume loop, CFL, boundary conditions, forward Euler / SSP-RK2
   analysis.py        L1 error, observed order, discontinuity widths
   cases.py           test-case definitions
-scripts/             run_case.py, convergence.py, comparison.py, make_figures.py, blunt_body.py,
-                     house_style.py + house.mplstyle (figure style and export presets)
-tests/               exact solver, conservation, fluxes, reconstruction, analysis
+  blunt2d.py         2D Euler on the windward half of a cylinder (polar grid, HLL/HLLC, MUSCL)
+  ns2d.py            2D laminar Navier-Stokes (and Euler) on a full O-grid, hybrid HLLC/HLL flux
+scripts/             run_case.py, convergence.py, comparison.py, make_figures.py: 1D studies and figures
+                     blunt_body.py: 2D Euler Mach sweep and grid study
+                     cylinder_ns.py: Navier-Stokes runs, grid study, Fluent comparison, figures
+                     export_fluent_mesh.py, cf_from_fluent_field.py: Fluent cross-check helpers
+                     flow_field.py, house_style.py + house.mplstyle, legend_check.py: figure style and checks
+                     build_studies_core.py: extracts the browser solver core for docs/studies.html
+tests/               exact solver, conservation, fluxes, reconstruction, analysis, blunt2d, ns2d,
+                     test_browser_studies.cjs (Node tests of the browser model)
+verification/        fluent_cylinder_M4: Ansys Fluent run on the medium NS mesh
+docs/                the browser version (GitHub Pages)
 ```
 
 ## Figure style
