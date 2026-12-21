@@ -192,19 +192,28 @@ The same building blocks (MUSCL reconstruction, approximate Riemann fluxes, SSP-
 | 3 | 0.697 | 0.649 | +7.4% | 12.04 | 12.06 | −0.15% |
 | 4 | 0.541 | 0.517 | +4.7% | 21.05 | 21.07 | −0.10% |
 | 6 | 0.445 | 0.439 | +1.3% | 46.74 | 46.82 | −0.16% |
-| 8 | 0.416 | 0.415 | +0.1% | 81.66 | 82.87 | −1.45% |
+| 8 | 0.415 | 0.415 | −0.0% | 83.69 | 82.87 | +1.00% |
 
 96 × 144 grid, HLL flux with van Leer reconstruction. Full tables, including the grid study, are in [results/blunt_body.md](results/blunt_body.md).
 
 ![Shock standoff against Billig's correlation](figures/blunt_standoff.png)
 
-The stagnation pressure matches the exact value to 0.2% or better up to M = 6. The standoff distance is grid-independent (0.703, 0.701 and 0.697 on 32 × 48, 64 × 96 and 128 × 192 grids at M = 3) and lies above Billig's correlation by about 7% at M = 2–3, closing to within 1–2% at M = 6–8. Because refinement does not move it, the remaining gap at low Mach number is a difference between this inviscid model and the experimental correlation rather than a discretization error. The M = 2, 3 and 8 runs stopped at the 9 000-iteration cap before reaching the convergence target (the iteration counts are in [results/blunt_body.md](results/blunt_body.md)). At M = 8 the stagnation pressure is also 1.5% low, so that point is less reliable than the others.
+The stagnation pressure matches the exact value to 0.2% or better for M = 2–6. The standoff lies above Billig's correlation by about 7% at M = 2–3, closing to within 1.3% at M = 6–8.
+
+**Is the 7% gap at M = 2–3 a numerical error?** Three checks say no:
+- *Grid.* The M = 3 grid study (0.703, 0.701 and 0.697 on 32 × 48, 64 × 96 and 128 × 192) gives a Richardson-extrapolated standoff of 0.690 with a grid convergence index of 1.2% ([results/blunt_gci.md](results/blunt_gci.md)), so even the grid-converged value is 6% above Billig's 0.649.
+- *Iterations.* At M = 2 and 3 the residual stops falling at about 2 × 10⁻³ and 4 × 10⁻⁴ of its first value, and neither raising the cap to 40 000 iterations nor moving the outer boundary 1.5 times further out lets it converge. The same M = 2 case with first-order reconstruction, and the M = 3 case with the smooth van Albada limiter, do reach the target, so the stall comes from the limiter (a limit cycle of van Leer's slope switching), not from the boundaries. (Van Albada alone is not enough at M = 2: it stalls near 5 × 10⁻⁴.) It does not affect the answer: over the last 5 000 iterations the standoff moves by less than 10⁻⁵ R, and the values match the earlier 9 000-iteration runs to all three decimals.
+- *Domain.* With the outer boundary 1.5 times further out, the M = 2–3 standoffs change by 0.6% or less.
+
+Billig's formula is a fit to experiments, so a few percent between it and an inviscid calculation is plausible; I have not found a published inviscid numerical standoff for a cylinder at M = 2–3 to compare against directly.
+
+**M = 8.** This run does not settle: its residual stays near 2 × 10⁻², the standoff still moves by 0.002 R over the last 5 000 iterations, and the stagnation pressure depends on when the run stops (−1.45% after 9 000 iterations, +1.00% after 15 000). With the outer boundary 1.5 times further out it does converge (3 456 iterations), to a standoff of 0.418 and a stagnation pressure 0.64% below the pitot value. That larger boundary is not the default because it made the M = 4 case stall instead. Treat the M = 8 row as less reliable than the others.
 
 **A 2D failure mode: HLLC and the carbuncle.** HLLC was the best flux in 1D, but on the blunt body at M = 6 it never converges: the residual stalls near 3 × 10⁻², a disturbance appears along the stagnation line just behind the shock, and the stagnation pressure comes out 4.5% above the exact value. This is the start of the well-known carbuncle instability of contact-resolving fluxes at strong, grid-aligned shocks. HLL, which has no contact wave and is more dissipative there, converges cleanly to −0.16% on the same case. The 2D default here is therefore HLL. The Navier–Stokes solver below (`ns2d.py`) uses the hybrid: HLLC everywhere except next to strong pressure jumps, where it switches to HLL.
 
 ```bash
 python scripts/blunt_body.py --quick   # coarse grid study + Mach sweep, ~3 min
-python scripts/blunt_body.py           # full grid study + Mach sweep, ~25 min
+python scripts/blunt_body.py           # full grid study + Mach sweep, 4-6 runs in parallel, ~15 min
 python scripts/blunt_body.py --figures-only   # redraw the figures from the cached sweep, seconds
 ```
 
@@ -268,6 +277,8 @@ So the inviscid fluxes, MUSCL reconstruction, Green–Gauss viscous gradients wi
 | p₀/p∞ | 21.050 ± 0.053 | 2.35 (capped 2) | 0.25% |
 
 The coarse run stopped at its iteration cap and still oscillates slightly (C_d by 0.004 over its last 10 000 iterations), which is about the size of the coarse–medium difference, so the coarse-grid point carries iterative as well as discretization error. The medium and fine runs met the steady-state test. The friction-drag order is low because it hardly changes between grids (0.1178, 0.1179, 0.1180), so its 2 % band is conservative.
+
+**Euler standoff, M = 3.** The same procedure on the three Euler grids gives 0.697 ± 0.008 R (GCI 1.2%, observed order 0.68, [results/blunt_gci.md](results/blunt_gci.md)). The low observed order means the finest grid is not yet in the asymptotic range for this quantity, so the band is an estimate, not a bound.
 
 **Validation summary.** Stagnation pressure matches the exact pitot formula within 0.2 % for M = 2–6. On the same (medium) mesh, the Navier–Stokes solution agrees with Ansys Fluent to within 1 % in drag and 0.2 % in standoff. The Euler standoff sits above Billig's empirical correlation at low Mach number (see the 2D Euler section).
 

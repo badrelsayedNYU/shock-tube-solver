@@ -29,7 +29,7 @@ Boundary conditions
 Nondimensionalization: rho_inf = 1, a_inf = 1 (p_inf = 1/gamma), u_inf = M_inf, R = 1.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 
@@ -255,20 +255,23 @@ class BluntResult:
     iterations: int
     residuals: np.ndarray    # L2 norm of the density residual per iteration, normalized by the first
     converged: bool
+    history: list = field(default_factory=list)   # (iteration, standoff) every monitor_every iterations
 
 
 def solve(M_inf, grid=None, flux="hll", limiter="vanleer", cfl=0.8, first_order_iters=1500,
-          max_iters=12000, tol=1e-7, g=GAMMA, verbose=False):
+          max_iters=12000, tol=1e-7, g=GAMMA, verbose=False, monitor_every=0):
     """March to steady state. A first-order phase establishes the shock, then MUSCL takes over.
 
     Convergence: L2 norm of the density residual has dropped by `tol` relative to its first value.
+    monitor_every > 0 records the standoff that often (BluntResult.history), to measure how much it
+    still moves when the residual stalls.
     """
     grid = grid or make_grid(r_outer=outer_radius(M_inf))
     Winf = freestream(M_inf, g)
     Ni, Nj = grid.shape
     U = np.broadcast_to(prim_to_cons(Winf, g)[:, None, None], (4, Ni, Nj)).copy()
     flux_fn, phi2, phi1 = FLUXES[flux], get_limiter(limiter), get_limiter("none")
-    res_hist, r0 = [], None
+    res_hist, r0, hist = [], None, []
     converged = False
     for it in range(1, max_iters + 1):
         phi = phi1 if it <= first_order_iters else phi2
@@ -281,12 +284,17 @@ def solve(M_inf, grid=None, flux="hll", limiter="vanleer", cfl=0.8, first_order_
             raise FloatingPointError(f"solution diverged at iteration {it}")
         r0 = r0 or rn
         res_hist.append(rn / r0)
+        if monitor_every and it % monitor_every == 0:
+            try:
+                hist.append((it, shock_standoff(BluntResult(grid, cons_to_prim(U, g), M_inf, it, None, False))))
+            except RuntimeError:
+                hist.append((it, np.nan))
         if verbose and it % 500 == 0:
             print(f"  it {it:6d}  residual {rn / r0:.2e}")
         if it > first_order_iters + 200 and rn / r0 < tol:
             converged = True
             break
-    return BluntResult(grid, cons_to_prim(U, g), M_inf, it, np.array(res_hist), converged)
+    return BluntResult(grid, cons_to_prim(U, g), M_inf, it, np.array(res_hist), converged, hist)
 
 
 # ---------------------------------------------------------------- reference results
