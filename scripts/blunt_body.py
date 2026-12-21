@@ -1,14 +1,19 @@
 """Supersonic flow over a cylinder: Mach sweep, grid study and figures for the 2D blunt-body extension.
 
-    python scripts/blunt_body.py            # full run: grid study at M = 3 and Mach sweep (~25 min)
-    python scripts/blunt_body.py --quick    # coarse grid only (~3 min)
+    python scripts/blunt_body.py            # full run: grid study at M = 3 and Mach sweep
+    python scripts/blunt_body.py --quick    # coarse grid only
     python scripts/blunt_body.py --figures-only   # redraw figures from the cached sweep
+    python scripts/blunt_body.py --jobs 6   # number of runs in parallel (default 6)
 
-Writes results/blunt_body.md and figures/blunt_*.png.
+Every run marches to the residual target (MAX_ITERS is only a safety cap). Writes
+results/blunt_body.md, the raw values in results/blunt_grid_study.csv and results/blunt_sweep.csv,
+and figures/blunt_*.png.
 """
 
 import argparse
+import csv
 import time
+from multiprocessing import Pool
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -21,11 +26,33 @@ FIG, RES = ROOT / "figures", ROOT / "results"
 CACHE = RES / "cache" / "blunt_sweep.npz"   # git-ignored; lets figures be redrawn without the 25 min run
 
 
+MAX_ITERS = 15000
+WINDOW = 10   # monitor points (500 iterations apart) for the iterative spread of the standoff
+
+
 def run(M, Ni, Nj, flux="hll"):
     grid = b.make_grid(Ni, Nj, b.outer_radius(M), 1.03 ** (64 / Ni))
     t0 = time.perf_counter()
-    r = b.solve(M, grid=grid, flux=flux, max_iters=9000, first_order_iters=1500, tol=1e-4)
+    r = b.solve(M, grid=grid, flux=flux, max_iters=MAX_ITERS, first_order_iters=1500, tol=1e-4, monitor_every=500)
     return r, time.perf_counter() - t0
+
+
+def _run(case):
+    return run(*case)
+
+
+def spread(r):
+    """max - min of the standoff over the last WINDOW monitor points (iterative uncertainty), for
+    runs that stopped at the cap; NaN for runs that reached the residual target."""
+    h = [d for _, d in r.history[-WINDOW:]]
+    return float(np.ptp(h)) if not r.converged and len(h) == WINDOW else float("nan")
+
+
+def write_csv(path, rows):
+    with open(path, "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
 
 
 def main():
@@ -33,6 +60,7 @@ def main():
     ap.add_argument("--quick", action="store_true")
     ap.add_argument("--figures-only", action="store_true",
                     help="redraw figures from results/cache/blunt_sweep.npz")
+    ap.add_argument("--jobs", type=int, default=6)
     args = ap.parse_args()
     if args.figures_only:
         make_figures()
@@ -42,34 +70,52 @@ def main():
     RES.mkdir(exist_ok=True)
     lines = ["# Supersonic flow over a circular cylinder", ""]
 
-    # ---- grid study at M = 3
     grids = [(32, 48), (64, 96)] if args.quick else [(32, 48), (64, 96), (128, 192)]
+    Ni, Nj = (64, 96) if args.quick else (96, 144)
+    machs = [2.0, 3.0, 4.0, 6.0, 8.0]
+    cases = [(3.0, gi, gj) for gi, gj in grids] + [(M, Ni, Nj) for M in machs]
+    with Pool(min(args.jobs, len(cases))) as pool:      # largest runs first
+        order = sorted(range(len(cases)), key=lambda k: -cases[k][1] * cases[k][2])
+        done = dict(zip(order, pool.map(_run, [cases[k] for k in order])))
+    results = [done[k] for k in range(len(cases))]
+
+    # ---- grid study at M = 3
     lines += ["## Grid study, M = 3, HLL + van Leer", "",
-              "| Grid (radial x angular) | Standoff Δ/R | Billig | Difference | p₀/p∞ | Pitot (exact) | Difference |",
-              "|---|---|---|---|---|---|---|"]
-    for Ni, Nj in grids:
-        r, _ = run(3.0, Ni, Nj)
+              "| Grid (radial x angular) | Standoff Δ/R | Billig | Difference | p₀/p∞ | Pitot (exact) | Difference | Iterations | Final residual | Standoff spread, last 5000 it. |",
+              "|---|---|---|---|---|---|---|---|---|---|"]
+    raw = []
+    for (_, gi, gj), (r, sec) in zip(cases[:len(grids)], results[:len(grids)]):
         d, p0 = b.shock_standoff(r), b.stagnation_pressure(r)
         dB, pP = b.billig_standoff(3.0), b.pitot_pressure_ratio(3.0)
-        lines.append(f"| {Ni} x {Nj} | {d:.3f} | {dB:.3f} | {100 * (d / dB - 1):+.1f}% | {p0:.3f} | {pP:.3f} | {100 * (p0 / pP - 1):+.2f}% |")
-        print(lines[-1], flush=True)
+        lines.append(f"| {gi} x {gj} | {d:.3f} | {dB:.3f} | {100 * (d / dB - 1):+.1f}% | {p0:.3f} | {pP:.3f} | "
+                     f"{100 * (p0 / pP - 1):+.2f}% | {r.iterations} | {r.residuals[-1]:.1e} | {spread(r):.1e} |")
+        raw.append(dict(M=3.0, Ni=gi, Nj=gj, standoff=f"{d:.6f}", p0=f"{p0:.6f}", iterations=r.iterations,
+                        converged=r.converged, residual=f"{r.residuals[-1]:.3e}", spread=f"{spread(r):.2e}",
+                        seconds=f"{sec:.0f}"))
+    write_csv(RES / "blunt_grid_study.csv", raw)
 
     # ---- Mach sweep
-    Ni, Nj = (64, 96) if args.quick else (96, 144)
     lines += ["", f"## Mach sweep, {Ni} x {Nj} grid, HLL + van Leer", "",
-              "| M∞ | Standoff Δ/R | Billig | Difference | p₀/p∞ | Pitot (exact) | Difference | Iterations | Time (s) |",
-              "|---|---|---|---|---|---|---|---|---|"]
-    sweep, keep = [], {}
-    for M in [2.0, 3.0, 4.0, 6.0, 8.0]:
-        r, sec = run(M, Ni, Nj)
+              "| M∞ | Standoff Δ/R | Billig | Difference | p₀/p∞ | Pitot (exact) | Difference | Iterations | Final residual | Standoff spread, last 5000 it. | Time (s) |",
+              "|---|---|---|---|---|---|---|---|---|---|---|"]
+    sweep, keep, raw = [], {}, []
+    for M, (r, sec) in zip(machs, results[len(grids):]):
         d, p0 = b.shock_standoff(r), b.stagnation_pressure(r)
         sweep.append((M, d))
         keep[M] = r
         lines.append(f"| {M:g} | {d:.3f} | {b.billig_standoff(M):.3f} | {100 * (d / b.billig_standoff(M) - 1):+.1f}% | "
                      f"{p0:.2f} | {b.pitot_pressure_ratio(M):.2f} | {100 * (p0 / b.pitot_pressure_ratio(M) - 1):+.2f}% | "
-                     f"{r.iterations} | {sec:.0f} |")
-        print(lines[-1], flush=True)
-    (RES / "blunt_body.md").write_text("\n".join(lines) + "\n")
+                     f"{r.iterations} | {r.residuals[-1]:.1e} | {spread(r):.1e} | {sec:.0f} |")
+        raw.append(dict(M=M, Ni=Ni, Nj=Nj, r_outer=f"{b.outer_radius(M):.4f}", standoff=f"{d:.6f}",
+                        p0=f"{p0:.6f}", iterations=r.iterations, converged=r.converged,
+                        residual=f"{r.residuals[-1]:.3e}", spread=f"{spread(r):.2e}", seconds=f"{sec:.0f}"))
+    write_csv(RES / "blunt_sweep.csv", raw)
+    lines += ["", f"Residual target: density residual 1e-4 of its first value; a run that shows "
+              f"{MAX_ITERS} iterations stopped at the cap. Where the residual stalls (a limit cycle of the van "
+              f"Leer limiter), the last column bounds how much the standoff still moves. Times are wall-clock "
+              f"with {min(args.jobs, len(cases))} runs in parallel."]
+    print("\n".join(lines), flush=True)
+    (RES / "blunt_body.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
     np.savez_compressed(CACHE, Ni=Ni, Nj=Nj, sweep=np.array(sweep),
                         **{f"{k}_M{M:g}": v for M, r in keep.items()
@@ -92,15 +138,45 @@ def make_figures():
     blunt_mach_figure(c, "linkedin", FIG / "social" / "linkedin_blunt_mach_M4")
     hs.use("web")
 
-    fig, ax = plt.subplots(figsize=hs.figsize("web", 0.62, width=5.0))
+    # standoff against Billig (top) and the difference in percent (bottom)
+    import json
+
+    from gci import gci
+
+    indigo, teal, wine = (hs.TOL_MUTED[k] for k in ("indigo", "teal", "wine"))
+    pct = lambda M, d: 100 * (np.asarray(d) / b.billig_standoff(np.asarray(M)) - 1)
+    fig, (ax, a2) = plt.subplots(2, 1, sharex=True, height_ratios=[1.65, 1], layout="constrained",
+                                 figsize=hs.figsize("web", 0.92, width=5.0))
     Ms = np.linspace(1.8, 9, 200)
-    ax.plot(Ms, b.billig_standoff(Ms), color=hs.REFERENCE, label="Billig (1967) correlation")
-    ax.plot(sweep[:, 0], sweep[:, 1], "o", color=hs.OKABE_ITO["blue"], mfc="white", mew=1.4, ms=6,
-            label=f"This solver, {Ni} $\\times$ {Nj} cells")
-    ax.set_xlabel(hs.axis_label("Free-stream Mach number", r"M_\infty"))
+    ax.plot(Ms, b.billig_standoff(Ms), color=hs.REFERENCE, label="Billig (1967) empirical correlation")
+    for a in (ax, a2):
+        a.plot(sweep[:, 0], sweep[:, 1] if a is ax else pct(sweep[:, 0], sweep[:, 1]), "o", color=indigo,
+               mfc="white", mew=1.4, ms=6, zorder=3, label=f"blunt2d Euler, {Ni} $\\times$ {Nj} cells")
+    # second code path: ns2d in Euler mode, from scripts/standoff_check.py (drawn when its cache is there)
+    ns = sorted((json.loads(f.read_text()) for f in CACHE.parent.glob("standoff_ns2d_M*.json")),
+                key=lambda r: r["M"])
+    if ns:
+        assert all(r["cells"] == 160 * 256 for r in ns), "legend names the 160 x 256 grid"
+        nM, nd = [r["M"] for r in ns], [r["pressure"] for r in ns]
+        for a in (ax, a2):
+            a.plot(nM, nd if a is ax else pct(nM, nd), "s", color=wine, mfc="none", mew=1.4, ms=9,
+                   label="ns2d in Euler mode, full O-grid (160 $\\times$ 256)")
     ax.set_ylabel(hs.axis_label("Shock standoff", r"\Delta / R"))
     ax.legend(loc="upper right")
-    hs.title(ax, "Bow-shock standoff on a circular cylinder")
+    # fine grid of the M = 3 grid study with its GCI band (Celik 2008), drawn just right of M = 3
+    with open(RES / "blunt_grid_study.csv") as f:
+        rows = list(csv.DictReader(f))
+    if len(rows) == 3:
+        phi = [float(r["standoff"]) for r in rows]
+        g = gci(phi, [int(r["Ni"]) * int(r["Nj"]) for r in rows])
+        band = 100 * g["gci"] * phi[-1] / b.billig_standoff(3.0)
+        h = a2.errorbar(3.15, pct(3.0, phi[-1]), yerr=band, fmt="D", color=teal, ms=6, capsize=3,
+                        label=f"{rows[-1]['Ni']} $\\times$ {rows[-1]['Nj']} grid with GCI band")
+        a2.legend(handles=[h], loc="upper right", fontsize="small")
+    a2.axhline(0, color="black", lw=0.8)
+    a2.set_xlabel(hs.axis_label("Free-stream Mach number", r"M_\infty"))
+    a2.set_ylabel("vs. Billig (%)")
+    hs.title(ax, "Inviscid bow-shock standoff on a circular cylinder, $\\gamma$ = 1.4")
     hs.save(fig, FIG / "blunt_standoff")
 
     fig, ax = plt.subplots(figsize=hs.figsize("web", 0.55, width=6.0))
