@@ -208,7 +208,8 @@ def draw_mach(ax, xc, yc, M, W, separation=None, loops=True, xlim=(-1.6, 3.0), y
     import flow_field as ff
 
     x, y = xc / 2.0, yc / 2.0
-    if offsets == "mass":          # equal mass flow between neighbouring streamlines
+    mass = isinstance(offsets, str) and offsets == "mass"
+    if mass:                       # equal mass flow between neighbouring streamlines
         offsets = equal_mass_offsets(xc, yc, W, xlim[0] + 0.02, ylim[1], 10)
     m = ff.draw(ax, x, y, M, W[1], W[2], 0.5, ff.seeds(xlim[0] + 0.02, offsets), xlim, ylim, M_INF, wrap=True)
     if loops:
@@ -217,7 +218,7 @@ def draw_mach(ax, xc, yc, M, W, separation=None, loops=True, xlim=(-1.6, 3.0), y
     ax.set_ylabel("$y/D$")
     if separation is not None:
         th = np.radians(separation)
-        ff.label(ax, m, "Bow shock", (-1.15, 0.91), M_INF, color="black")
+        ff.label(ax, m, "Bow shock", (-1.15, 0.91 if mass else 0.95), M_INF, color="black")
         ff.label(ax, m, "Separation", (1.28, 0.72), 2.7, point=(-0.5 * np.cos(th), 0.5 * np.sin(th)))
         ff.label(ax, m, "Recirculation", (1.28, -0.72), 2.7, point=(0.68, -0.09))
         ff.label(ax, m, "Wake", (1.6, 0.0), 0.5)
