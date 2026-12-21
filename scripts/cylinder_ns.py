@@ -189,13 +189,27 @@ def metrics(r):
 SEEDS = (0.02, 0.08, 0.16, 0.26, 0.38, 0.52, 0.68, 0.86, 1.05, 1.22)
 
 
+def equal_mass_offsets(xc, yc, W, x0, ymax, n_lines):
+    """Seed heights y > 0 (units of D) on the line x = x0 (units of D) that split the mass flow
+    integral of rho u dy over 0..ymax into n_lines equal tubes (one seed at the middle of each)."""
+    from scipy.interpolate import griddata
+
+    y = np.linspace(0.0, ymax, 400)
+    q = griddata(np.c_[xc.ravel() / 2, yc.ravel() / 2], (W[0] * W[1]).ravel(), (np.full_like(y, x0), y))
+    q = np.where(np.isnan(q), M_INF, q)          # outside the grid: free stream, rho u = M_inf
+    m = np.concatenate([[0.0], np.cumsum(0.5 * (q[1:] + q[:-1]) * np.diff(y))])
+    return tuple(np.interp((np.arange(n_lines) + 0.5) / n_lines * m[-1], m, y))
+
+
 def draw_mach(ax, xc, yc, M, W, separation=None, loops=True, xlim=(-1.6, 3.0), ylim=(-1.3, 1.3),
-              offsets=SEEDS):
+              offsets=SEEDS, bow_y=0.95):
     """Mach field on an O-grid (xc, yc in units of R, W = rho, u, v, ...), drawn in units of D.
     `separation` (deg from the nose) turns the feature labels on."""
     import flow_field as ff
 
     x, y = xc / 2.0, yc / 2.0
+    if isinstance(offsets, str) and offsets == "mass":   # equal mass flow between neighbouring streamlines
+        offsets = equal_mass_offsets(xc, yc, W, xlim[0] + 0.02, ylim[1], 10)
     m = ff.draw(ax, x, y, M, W[1], W[2], 0.5, ff.seeds(xlim[0] + 0.02, offsets), xlim, ylim, M_INF, wrap=True)
     if loops:
         ff.vortex_loops(ax, x, y, W[0], W[1], 0.5)
@@ -203,7 +217,7 @@ def draw_mach(ax, xc, yc, M, W, separation=None, loops=True, xlim=(-1.6, 3.0), y
     ax.set_ylabel("$y/D$")
     if separation is not None:
         th = np.radians(separation)
-        ff.label(ax, m, "Bow shock", (-1.15, 0.95), M_INF, color="black")
+        ff.label(ax, m, "Bow shock", (-1.15, bow_y), M_INF, color="black")
         ff.label(ax, m, "Separation", (1.28, 0.72), 2.7, point=(-0.5 * np.cos(th), 0.5 * np.sin(th)))
         ff.label(ax, m, "Recirculation", (1.28, -0.72), 2.7, point=(0.68, -0.09))
         ff.label(ax, m, "Wake", (1.6, 0.0), 0.5)
@@ -263,11 +277,23 @@ def make_figures():
     hs.use("web")
     # ---- 1. Mach field
     fig, ax = plt.subplots(figsize=hs.fs(9.0, 5.4))
-    m = draw_mach(ax, *solver_field(main), separation=n.separation_angle(main))
-    ff.colorbar(fig, m, None, cax=ax.inset_axes([1.02, 0, 0.025, 1]))
-    hs.title(ax, "Mach 4 flow past a cylinder, laminar Navier-Stokes, $Re_D$ = 1000")
+    m = draw_mach(ax, *solver_field(main), separation=n.separation_angle(main), offsets="mass", bow_y=0.91)
+    ff.colorbar(fig, m, None, cax=ax.inset_axes([1.02, 0, 0.022, 1]))
+    gi, gj = main.grid.shape
+    hs.title(ax, f"$M_\\infty$ = 4, $Re_D$ = 1000, laminar Navier-Stokes, {gi} $\\times$ {gj} O-grid "
+             f"(separation {n.separation_angle(main):.1f}$^\\circ$, $C_d$ = {n.drag_coefficient(main)[0]:.3f})")
     legend_check.finalize(fig)
     hs.save(fig, FIG / "ns_cylinder_mach_M4")
+
+    # ---- 1b. the same field without axes or case numbers, evenly spaced streamlines: posts and slides
+    fig, ax = plt.subplots(figsize=hs.fs(9.0, 5.9))
+    m = draw_mach(ax, *solver_field(main), separation=n.separation_angle(main),
+                  offsets=tuple(0.065 + 0.13 * np.arange(10)), bow_y=0.91)
+    ax.set(xticks=[], yticks=[], xlabel="", ylabel="")
+    ff.colorbar(fig, m, None, cax=ax.inset_axes([0.2, -0.045, 0.6, 0.022]), orientation="horizontal")
+    hs.title(ax, "Mach 4 flow past a cylinder, laminar Navier-Stokes, $Re_D$ = 1000")
+    legend_check.finalize(fig)
+    hs.save(fig, FIG / "social" / "hero_ns_cylinder_M4")
 
     # ---- 2. Euler vs Navier-Stokes
     if euler is not None:
