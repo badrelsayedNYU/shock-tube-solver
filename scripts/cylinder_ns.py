@@ -277,9 +277,11 @@ def make_figures():
     hs.use("web")
     # ---- 1. Mach field
     fig, ax = plt.subplots(figsize=hs.fs(9.0, 5.4))
-    m = draw_mach(ax, *solver_field(main), separation=n.separation_angle(main))
-    ff.colorbar(fig, m, None, cax=ax.inset_axes([1.02, 0, 0.025, 1]))
-    hs.title(ax, "Mach 4 flow past a cylinder, laminar Navier-Stokes, $Re_D$ = 1000")
+    m = draw_mach(ax, *solver_field(main), separation=n.separation_angle(main), offsets="mass")
+    ff.colorbar(fig, m, None, cax=ax.inset_axes([1.02, 0, 0.022, 1]))
+    gi, gj = main.grid.shape
+    hs.title(ax, f"$M_\\infty$ = 4, $Re_D$ = 1000, laminar Navier-Stokes, {gi} $\\times$ {gj} O-grid "
+             f"(separation {n.separation_angle(main):.1f}$^\\circ$, $C_d$ = {n.drag_coefficient(main)[0]:.3f})")
     legend_check.finalize(fig)
     hs.save(fig, FIG / "ns_cylinder_mach_M4")
 
