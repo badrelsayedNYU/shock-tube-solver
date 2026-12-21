@@ -138,15 +138,45 @@ def make_figures():
     blunt_mach_figure(c, "linkedin", FIG / "social" / "linkedin_blunt_mach_M4")
     hs.use("web")
 
-    fig, ax = plt.subplots(figsize=hs.figsize("web", 0.62, width=5.0))
+    # standoff against Billig (top) and the difference in percent (bottom)
+    import json
+
+    from gci import gci
+
+    indigo, teal, wine = (hs.TOL_MUTED[k] for k in ("indigo", "teal", "wine"))
+    pct = lambda M, d: 100 * (np.asarray(d) / b.billig_standoff(np.asarray(M)) - 1)
+    fig, (ax, a2) = plt.subplots(2, 1, sharex=True, height_ratios=[1.65, 1], layout="constrained",
+                                 figsize=hs.figsize("web", 0.92, width=5.0))
     Ms = np.linspace(1.8, 9, 200)
-    ax.plot(Ms, b.billig_standoff(Ms), color=hs.REFERENCE, label="Billig (1967) correlation")
-    ax.plot(sweep[:, 0], sweep[:, 1], "o", color=hs.OKABE_ITO["blue"], mfc="white", mew=1.4, ms=6,
-            label=f"This solver, {Ni} $\\times$ {Nj} cells")
-    ax.set_xlabel(hs.axis_label("Free-stream Mach number", r"M_\infty"))
+    ax.plot(Ms, b.billig_standoff(Ms), color=hs.REFERENCE, label="Billig (1967) empirical correlation")
+    for a in (ax, a2):
+        a.plot(sweep[:, 0], sweep[:, 1] if a is ax else pct(sweep[:, 0], sweep[:, 1]), "o", color=indigo,
+               mfc="white", mew=1.4, ms=6, zorder=3, label=f"blunt2d Euler, {Ni} $\\times$ {Nj} cells")
+    # second code path: ns2d in Euler mode, from scripts/standoff_check.py (drawn when its cache is there)
+    ns = sorted((json.loads(f.read_text()) for f in CACHE.parent.glob("standoff_ns2d_M*.json")),
+                key=lambda r: r["M"])
+    if ns:
+        assert all(r["cells"] == 160 * 256 for r in ns), "legend names the 160 x 256 grid"
+        nM, nd = [r["M"] for r in ns], [r["pressure"] for r in ns]
+        for a in (ax, a2):
+            a.plot(nM, nd if a is ax else pct(nM, nd), "s", color=wine, mfc="none", mew=1.4, ms=9,
+                   label="ns2d in Euler mode, full O-grid (160 $\\times$ 256)")
     ax.set_ylabel(hs.axis_label("Shock standoff", r"\Delta / R"))
     ax.legend(loc="upper right")
-    hs.title(ax, "Bow-shock standoff on a circular cylinder")
+    # fine grid of the M = 3 grid study with its GCI band (Celik 2008), drawn just right of M = 3
+    with open(RES / "blunt_grid_study.csv") as f:
+        rows = list(csv.DictReader(f))
+    if len(rows) == 3:
+        phi = [float(r["standoff"]) for r in rows]
+        g = gci(phi, [int(r["Ni"]) * int(r["Nj"]) for r in rows])
+        band = 100 * g["gci"] * phi[-1] / b.billig_standoff(3.0)
+        h = a2.errorbar(3.15, pct(3.0, phi[-1]), yerr=band, fmt="D", color=teal, ms=6, capsize=3,
+                        label=f"{rows[-1]['Ni']} $\\times$ {rows[-1]['Nj']} grid with GCI band")
+        a2.legend(handles=[h], loc="upper right", fontsize="small")
+    a2.axhline(0, color="black", lw=0.8)
+    a2.set_xlabel(hs.axis_label("Free-stream Mach number", r"M_\infty"))
+    a2.set_ylabel("vs. Billig (%)")
+    hs.title(ax, "Inviscid bow-shock standoff on a circular cylinder, $\\gamma$ = 1.4")
     hs.save(fig, FIG / "blunt_standoff")
 
     fig, ax = plt.subplots(figsize=hs.figsize("web", 0.55, width=6.0))
