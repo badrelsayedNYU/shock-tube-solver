@@ -1,0 +1,4 @@
+M,Ni,Nj,standoff,p0,iterations,converged,residual,spread,seconds
+3.0,32,48,0.703136,12.027812,15000,False,8.457e-04,2.57e-05,42
+3.0,64,96,0.700684,12.025592,2837,True,9.987e-05,nan,49
+3.0,128,192,0.696759,12.062542,5685,True,9.963e-05,nan,605
