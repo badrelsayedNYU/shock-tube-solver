@@ -220,15 +220,19 @@ def _muscl(P, phi, axis):
     return take(plus, slice(0, -1)), take(minus, slice(1, None))
 
 
-def residual(U, grid, Winf, flux, phi, g=GAMMA):
-    """R(U) = -(1/A) sum over faces of F . S  (so dU/dt = R)."""
+def residual(U, grid, Winf, flux, phi, g=GAMMA, source=None, ghosts=None):
+    """R(U) = -(1/A) sum over faces of F . S  (so dU/dt = R).
+
+    source: optional (4, Ni, Nj) array added to R; ghosts: optional ghosts(W, grid, Winf) replacing
+    the physical boundary conditions. Both are hooks for the manufactured-solution tests (mms.py)."""
     W = cons_to_prim(U, g)
-    P = _ghosts(W, grid, Winf)
+    P = (ghosts or _ghosts)(W, grid, Winf)
     WLi, WRi = _muscl(P, phi, axis=1)
     WLj, WRj = _muscl(P, phi, axis=2)
     Fi = face_flux(flux, WLi, WRi, grid.Si, g)
     Fj = face_flux(flux, WLj, WRj, grid.Sj, g)
-    return -((Fi[:, 1:, :] - Fi[:, :-1, :]) + (Fj[:, :, 1:] - Fj[:, :, :-1])) / grid.area
+    R = -((Fi[:, 1:, :] - Fi[:, :-1, :]) + (Fj[:, :, 1:] - Fj[:, :, :-1])) / grid.area
+    return R if source is None else R + source
 
 
 def local_dt(U, grid, cfl, g=GAMMA):

@@ -24,3 +24,5 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["slow: long manufactured-solution runs (pytest -m slow)"]
+addopts = "-m 'not slow'"

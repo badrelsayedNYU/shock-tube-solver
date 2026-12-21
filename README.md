@@ -8,7 +8,7 @@
 
 A finite-volume, shock-capturing solver for the one-dimensional compressible Euler equations, validated against an exact Riemann solver. It compares three numerical fluxes (Rusanov, Roe, HLLC) and four reconstructions (first order, minmod, van Leer, superbee) for accuracy, convergence, cost, and how sharply each one resolves shocks, contact discontinuities and expansion fans. It also documents two well-known ways the Roe solver fails.
 
-*Badr Elsayed. Python 3.11+ / NumPy, fully vectorized; 76 pytest tests (58 for the 1D solver, 18 for the 2D Euler and Navier–Stokes extensions) plus 15 browser-model tests. MIT license.*
+*Badr Elsayed. Python 3.11+ / NumPy, fully vectorized; pytest suite for the 1D and 2D solvers, including order-of-accuracy (MMS) tests, plus browser-model tests. MIT license.*
 
 ![Sod shock tube: first- vs. second-order HLLC against the exact solution](figures/sod_first_vs_second_order.png)
 
@@ -239,6 +239,38 @@ python scripts/cylinder_ns.py --run medium   # one grid: about 8 h on one deskto
 python scripts/cylinder_ns.py --figures      # tables and figures from the saved results, seconds
 ```
 
+## Verification
+
+*Verification* asks whether the code solves its equations correctly; it is checked against mathematics (manufactured solutions, grid convergence). *Validation* asks whether those equations describe the real flow; it is checked against theory and other data (the exact Riemann solution, the pitot formula, Billig's correlation, Ansys Fluent). The 1D solver is verified against the exact Riemann solution above (smooth-wave orders 0.97 and 2.01). This section covers the 2D solvers.
+
+**Order of accuracy by manufactured solutions.** `src/shocktube/mms.py` takes a smooth field, adds the source term that makes it an exact steady solution (the cell-averaged divergence of its exact flux, by 3-point Gauss quadrature on every face, with viscous gradients from the complex step), marches each solver to steady state, and measures the error on grids that halve the spacing each time. Observed order of the density error in L2 between the two finest grids (full table, with L1 and max norms: [results/mms_order.md](results/mms_order.md)):
+
+| Operator | Grids | Observed order (L2) | Formal |
+|---|---|---|---|
+| `blunt2d` Euler, no limiter, uniform polar grid | 16 × 24 to 64 × 96 | 1.00 | 1 |
+| `blunt2d` Euler, van Leer, uniform polar grid | 16 × 24 to 64 × 96 | 2.06 | 2 |
+| `blunt2d` Euler, van Leer, stretched polar grid | 16 × 24 to 64 × 96 | 2.06S | 2 |
+| `ns2d` Navier–Stokes, Re = 100, full O-grid with the periodic seam | 6 × 24 to 24 × 96 | 1.99 | 2 |
+| `ns2d` Navier–Stokes, Re = 100, the solver's own no-slip adiabatic wall | 8 × 32 to 32 × 128 | 1.91 | 2 |
+
+So the inviscid fluxes, MUSCL reconstruction, Green–Gauss viscous gradients with the edge-normal correction, the seam and the wall treatment all converge at their design order in L1 and L2. The max-norm order is lower where van Leer clips smooth extrema, and at the no-slip wall (1.13), where the error peaks in the first cell layer. `pytest` runs the first four as tests (`tests/test_mms_blunt2d.py`, `tests/test_mms_ns2d.py`); the wall case is slower and runs with `pytest -m slow`.
+
+**Discretization uncertainty (GCI).** `scripts/gci.py` applies the grid convergence index of Celik et al. (2008) to the three Navier–Stokes grids (safety factor 1.25, observed order capped at 2), using the saved results, with no new runs. Fine-grid values with their uncertainty band ([results/ns_cylinder/gci.md](results/ns_cylinder/gci.md)):
+
+| Quantity | Fine grid | Observed order | GCI |
+|---|---|---|---|
+| C_d | 1.4279 ± 0.0017 | 1.97 | 0.12% |
+| C_d pressure | 1.3099 ± 0.0016 | 2.06 (capped 2) | 0.12% |
+| C_d friction | 0.1180 ± 0.0023 | 0.13 | 1.95% |
+| Standoff Δ/R | 0.6192 ± 0.0003 | 6.69 (capped 2) | 0.05% |
+| Separation (deg) | 158.12 ± 0.01 | 9.96 (capped 2) | 0.01% |
+| Recirculation L/R | 0.5446 ± 0.0066 | 2.68 (capped 2) | 1.21% |
+| p₀/p∞ | 21.050 ± 0.053 | 2.35 (capped 2) | 0.25% |
+
+The coarse run stopped at its iteration cap and still oscillates slightly (C_d by 0.004 over its last 10 000 iterations), which is about the size of the coarse–medium difference, so the coarse-grid point carries iterative as well as discretization error. The medium and fine runs met the steady-state test. The friction-drag order is low because it hardly changes between grids (0.1178, 0.1179, 0.1180), so its 2 % band is conservative.
+
+**Validation summary.** Stagnation pressure matches the exact pitot formula within 0.2 % for M = 2–6. On the same (medium) mesh, the Navier–Stokes solution agrees with Ansys Fluent to within 1 % in drag and 0.2 % in standoff. The Euler standoff sits above Billig's empirical correlation at low Mach number (see the 2D Euler section).
+
 ## Takeaways
 
 **Which scheme I would choose: HLLC with van Leer reconstruction and SSP-RK2.** HLLC matches Roe's accuracy on every test that both complete (within 10% in L1, and contact widths within one cell) and was the only sharp-contact flux that survived all four problems: it needs no entropy fix at sonic points and stays positive near vacuum, where Roe breaks on its first step. Among the limiters, superbee gives the lowest error on Sod, but it does so by over-steepening. It squares off smooth profiles (its order on the smooth wave is 1.85 against van Leer's 2.01) and overshoots internal energy at contacts. Van Leer is the better default when the solution mixes smooth regions and discontinuities, which is the situation in real aerodynamic flows. Rusanov remains useful as a fallback flux in the strongest shocks because it is the most dissipative and the simplest, but its contact smearing rules it out as the primary flux in this comparison.
@@ -254,7 +286,10 @@ python scripts/cylinder_ns.py --figures      # tables and figures from the saved
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
-pytest                                   # 1D and 2D test suite, about 20 s
+pytest                                   # 1D and 2D test suite, about 1.5 min
+pytest -m slow                           # the slow manufactured-solution case (no-slip wall)
+python scripts/mms_order.py              # results/mms_order.md (~15 min)
+python scripts/gci.py                    # GCI tables from the saved grid studies, seconds
 python scripts/make_figures.py           # every figure in figures/ and table in results/ (~30 s)
 python scripts/run_case.py --case sod --flux hllc --limiter vanleer --N 400 --plot sod.png
 ```
@@ -270,12 +305,14 @@ src/shocktube/
   cases.py           test-case definitions
   blunt2d.py         2D Euler on the windward half of a cylinder (polar grid, HLL/HLLC, MUSCL)
   ns2d.py            2D laminar Navier-Stokes (and Euler) on a full O-grid, hybrid HLLC/HLL flux
+  mms.py             manufactured solutions: exact source terms and ghost states, error norms
 scripts/             run_case.py, convergence.py, comparison.py, make_figures.py: 1D studies and figures
                      blunt_body.py: 2D Euler Mach sweep and grid study
                      cylinder_ns.py: Navier-Stokes runs, grid study, Fluent comparison, figures
                      export_fluent_mesh.py, cf_from_fluent_field.py: Fluent cross-check helpers
                      flow_field.py, house_style.py + house.mplstyle, legend_check.py: figure style and checks
                      build_studies_core.py: extracts the browser solver core for docs/studies.html
+                     mms_order.py, gci.py: order-of-accuracy study and grid convergence index
 tests/               exact solver, conservation, fluxes, reconstruction, analysis, blunt2d, ns2d,
                      test_browser_studies.cjs (Node tests of the browser model)
 verification/        fluent_cylinder_M4: Ansys Fluent run on the medium NS mesh

@@ -188,9 +188,10 @@ def _shock_cells(P, threshold):
     return d
 
 
-def inviscid_flux_terms(W, grid, Winf, phi, g=GAMMA, shock_threshold=1.5):
-    """Inviscid face fluxes F.S on i-faces (4, Ni+1, Nj) and j-faces (4, Ni, Nj+1)."""
-    P = ghosts_full(W, grid, Winf, g)
+def inviscid_flux_terms(W, grid, Winf, phi, g=GAMMA, shock_threshold=1.5, ghosts=None):
+    """Inviscid face fluxes F.S on i-faces (4, Ni+1, Nj) and j-faces (4, Ni, Nj+1).
+    ghosts: optional ghosts(W) returning the padded primitive array (manufactured-solution tests)."""
+    P = ghosts(W) if ghosts else ghosts_full(W, grid, Winf, g)
     WLi, WRi = b._muscl(P, phi, axis=1)
     WLj, WRj = b._muscl(P, phi, axis=2)
     Fi = b.face_flux(b.hllc, WLi, WRi, grid.Si, g)
@@ -260,8 +261,10 @@ def _green_gauss(q_i, q_j, grid):
     return gx, gy
 
 
-def viscous_flux_terms(W, grid, gas, vg):
-    """Viscous face fluxes Fv.S on i-faces and j-faces (same shapes as the inviscid ones)."""
+def viscous_flux_terms(W, grid, gas, vg, ghost_rows=(None, None)):
+    """Viscous face fluxes Fv.S on i-faces and j-faces (same shapes as the inviscid ones).
+    ghost_rows: optional primitive states (4, Nj) at the mirrored wall and outer centres
+    (vg.xcg[0], vg.xcg[-1]) replacing the wall / outer conditions (manufactured-solution tests)."""
     g = gas.g
     rho, u, v, p = W
     T = g * p / rho
@@ -269,6 +272,10 @@ def viscous_flux_terms(W, grid, gas, vg):
     ug = np.vstack([-u[:1], u, u[-1:]])
     vg_ = np.vstack([-v[:1], v, v[-1:]])
     Tg = np.vstack([T[:1], T, T[-1:]])
+    wall = ghost_rows[0] is None
+    for row, Wg in ((0, ghost_rows[0]), (-1, ghost_rows[1])):
+        if Wg is not None:
+            ug[row], vg_[row], Tg[row] = Wg[1], Wg[2], g * Wg[3] / Wg[0]
     # periodic extension in j
     ext = lambda q: np.concatenate([q[:, -1:], q, q[:, :1]], axis=1)
     ue, ve, Te = ext(u), ext(v), ext(T)
@@ -287,7 +294,7 @@ def viscous_flux_terms(W, grid, gas, vg):
             gxg = np.vstack([gx[:1], gx, gx[-1:]])
             gyg = np.vstack([gy[:1], gy, gy[-1:]])
             ax, ay = 0.5 * (gxg[1:] + gxg[:-1]), 0.5 * (gyg[1:] + gyg[:-1])
-            if name in ("u", "v"):           # at the no-slip wall only the normal derivative survives
+            if wall and name in ("u", "v"):  # at the no-slip wall only the normal derivative survives
                 ax[0], ay[0] = 0.0, 0.0
             t, d, dq = vg.ti, vg.di, qg[1:] - qg[:-1]
         else:
@@ -319,7 +326,7 @@ def viscous_flux_terms(W, grid, gas, vg):
                       txx * Sx + txy * Sy,
                       txy * Sx + tyy * Sy,
                       (uf * txx + vf * txy + k * Tx) * Sx + (uf * txy + vf * tyy + k * Ty) * Sy])
-        if axis == 1:   # adiabatic wall: no conduction through it (and no work, since u = 0 there)
+        if axis == 1 and wall:   # adiabatic wall: no conduction through it (and no work, since u = 0 there)
             F[3, 0] = 0.0
         out.append(F)
     return out
@@ -327,13 +334,17 @@ def viscous_flux_terms(W, grid, gas, vg):
 
 # ---------------------------------------------------------------- residual and time step
 
-def residual(U, grid, Winf, gas, phi, vg=None, shock_threshold=1.5):
+def residual(U, grid, Winf, gas, phi, vg=None, shock_threshold=1.5, source=None, ghosts=None,
+             visc_ghost_rows=(None, None)):
+    """dU/dt = R(U). source, ghosts and visc_ghost_rows are hooks for the manufactured-solution
+    tests (see mms.py); the defaults give the physical boundary conditions."""
     W = b.cons_to_prim(U, gas.g)
-    Fi, Fj = inviscid_flux_terms(W, grid, Winf, phi, gas.g, shock_threshold)
+    Fi, Fj = inviscid_flux_terms(W, grid, Winf, phi, gas.g, shock_threshold, ghosts)
     if gas.viscous:
-        Gi, Gj = viscous_flux_terms(W, grid, gas, vg)
+        Gi, Gj = viscous_flux_terms(W, grid, gas, vg, visc_ghost_rows)
         Fi, Fj = Fi - Gi, Fj - Gj
-    return -((Fi[:, 1:, :] - Fi[:, :-1, :]) + (Fj[:, :, 1:] - Fj[:, :, :-1])) / grid.area
+    R = -((Fi[:, 1:, :] - Fi[:, :-1, :]) + (Fj[:, :, 1:] - Fj[:, :, :-1])) / grid.area
+    return R if source is None else R + source
 
 
 def local_dt(U, grid, gas, cfl):
