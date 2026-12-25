@@ -259,7 +259,7 @@ python scripts/cylinder_ns.py --figures      # tables and figures from the saved
 |---|---|---|---|
 | `blunt2d` Euler, no limiter, uniform polar grid | 16 × 24 to 64 × 96 | 1.00 | 1 |
 | `blunt2d` Euler, van Leer, uniform polar grid | 16 × 24 to 64 × 96 | 2.06 | 2 |
-| `blunt2d` Euler, van Leer, stretched polar grid | 16 × 24 to 64 × 96 | 2.06S | 2 |
+| `blunt2d` Euler, van Leer, stretched polar grid | 16 × 24 to 64 × 96 | 1.99 | 2 |
 | `ns2d` Navier–Stokes, Re = 100, full O-grid with the periodic seam | 6 × 24 to 24 × 96 | 1.99 | 2 |
 | `ns2d` Navier–Stokes, Re = 100, the solver's own no-slip adiabatic wall | 8 × 32 to 32 × 128 | 1.91 | 2 |
 

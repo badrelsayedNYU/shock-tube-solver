@@ -202,7 +202,7 @@ def equal_mass_offsets(xc, yc, W, x0, ymax, n_lines):
 
 
 def draw_mach(ax, xc, yc, M, W, separation=None, loops=True, xlim=(-1.6, 3.0), ylim=(-1.3, 1.3),
-              offsets=SEEDS, bow_y=0.95):
+              offsets=SEEDS, bow_y=0.95, sonic_label=False):
     """Mach field on an O-grid (xc, yc in units of R, W = rho, u, v, ...), drawn in units of D.
     `separation` (deg from the nose) turns the feature labels on."""
     import flow_field as ff
@@ -215,9 +215,16 @@ def draw_mach(ax, xc, yc, M, W, separation=None, loops=True, xlim=(-1.6, 3.0), y
         ff.vortex_loops(ax, x, y, W[0], W[1], 0.5)
     ax.set_xlabel("$x/D$")
     ax.set_ylabel("$y/D$")
+    if sonic_label:   # leader to the sonic line on the 50 deg ray, half-way out in the shock layer
+        ray = np.argmin(np.abs(np.degrees(np.arctan2(yc[0], -xc[0])) - 50.0))
+        k = np.flatnonzero(M[:, ray] > 1.0)[0]
+        ff.label(ax, m, "$\\mathbf{M = 1}$", (-1.1, 0.95), M_INF, point=(x[k, ray], y[k, ray]), color="black")
     if separation is not None:
         th = np.radians(separation)
-        ff.label(ax, m, "Bow shock", (-1.15, bow_y), M_INF, color="black")
+        # leader to the shock itself: the Mach-number jump on the nearest grid ray
+        ray = np.argmin(np.abs(np.degrees(np.arctan2(yc[0], -xc[0])) - 50.0))
+        k = np.flatnonzero(M[:, ray] > 0.75 * M_INF)[0]
+        ff.label(ax, m, "Bow shock", (-1.15, bow_y), M_INF, point=(x[k, ray], y[k, ray]), color="black")
         ff.label(ax, m, "Separation", (1.28, 0.72), 2.7, point=(-0.5 * np.cos(th), 0.5 * np.sin(th)))
         ff.label(ax, m, "Recirculation", (1.28, -0.72), 2.7, point=(0.68, -0.09))
         ff.label(ax, m, "Wake", (1.6, 0.0), 0.5)
@@ -298,9 +305,9 @@ def make_figures():
     # ---- 2. Euler vs Navier-Stokes
     if euler is not None:
         fig, axes = plt.subplots(2, 1, figsize=hs.fs(8.0, 8.4), layout="constrained")
-        draw_mach(axes[0], *solver_field(euler), loops=False)
+        draw_mach(axes[0], *solver_field(euler), loops=False, sonic_label=True)
         axes[0].set_title("Euler (inviscid): slip wall; the rear separation comes only from numerical dissipation", fontsize="medium")
-        m = draw_mach(axes[1], *solver_field(main))
+        m = draw_mach(axes[1], *solver_field(main), sonic_label=True)
         axes[1].set_title("Navier-Stokes, $Re_D$ = 1000: separation and a recirculating wake",
                           fontsize="medium")
         # the Euler flow expands past M = 4 just behind the cylinder: the arrow marks values off the scale
@@ -332,9 +339,14 @@ def make_figures():
         axs[1, 0].plot(xs / 2, W[3] * r.gas.g, color=cols[k], ls=dash[k], label=f"this solver, {k}")
     up = wall["theta"] >= 0
     kw = dict(ls="none", marker="o", ms=3.2, mfc="white", mec="black", mew=0.8, markevery=2,
-              label="Fluent (same mesh)")
+              label="Fluent (medium mesh)")
     axs[0, 0].plot(wall["theta"][up], wall["Cp"][up], **kw)
-    axs[0, 1].plot(wall["theta"][up], wall["Cf"][up], **kw)
+    axs[0, 1].plot(wall["theta"][up], wall["Cf"][up], **dict(kw, label="Fluent, as reported"))
+    # the same Fluent solution with this solver's wall-shear formula (scripts/cf_from_fluent_field.py)
+    cff = np.genfromtxt(FLUENT / "cf_from_fluent_field.csv", delimiter=",", names=True)
+    cff = np.sort(cff[cff["theta_deg"] >= 0], order="theta_deg")
+    axs[0, 1].plot(cff["theta_deg"], cff["Cf_from_Fluent_velocity_field"], ls="none", marker="x", ms=4,
+                   mew=1.0, color="black", markevery=6, label="Fluent, from its velocity field")
     sel = axis["x"] < -1.0
     axs[1, 0].plot(axis["x"][sel] / 2, axis["p"][sel], **dict(kw, markevery=3))
     if euler is not None:
@@ -395,10 +407,12 @@ def make_figures():
     a2.plot(th[up], Cf[up], color=hs.TOL_MUTED["indigo"], lw=2.2, label="This solver")
     fu = wall["theta"] >= 0
     a2.plot(wall["theta"][fu], wall["Cf"][fu], ls="none", marker="o", ms=6, mfc="white", mec="black",
-            mew=1.2, markevery=4, label="Ansys Fluent")
+            mew=1.2, markevery=4, label="Fluent, as reported")
+    a2.plot(cff["theta_deg"], cff["Cf_from_Fluent_velocity_field"], ls="none", marker="x", ms=7, mew=1.6,
+            color="black", markevery=6, label="Fluent, from its\nvelocity field")
     a2.axhline(0, color="black", lw=0.8)
     a2.set(xlabel="Angle from stagnation point (deg)", ylabel="Skin friction $C_f$", xlim=(0, 180))
-    a2.legend(loc="upper right")
+    a2.legend(loc="upper right", fontsize=hs.current().font_pt - 3, handlelength=1.2, borderaxespad=0.3)
     a2.set_title("Wall shear: separation where $C_f$ crosses zero", fontsize=hs.current().font_pt)
     fig.suptitle("Mach 4 flow past a cylinder:\nmy Navier-Stokes solver vs. Ansys Fluent")
     fig.text(0.99, 0.006, "github.com/badrelsayedNYU/shock-tube-solver", ha="right", va="bottom",

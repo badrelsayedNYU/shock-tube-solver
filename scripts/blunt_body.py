@@ -171,7 +171,7 @@ def make_figures():
         g = gci(phi, [int(r["Ni"]) * int(r["Nj"]) for r in rows])
         band = 100 * g["gci"] * phi[-1] / b.billig_standoff(3.0)
         h = a2.errorbar(3.15, pct(3.0, phi[-1]), yerr=band, fmt="D", color=teal, ms=6, capsize=3,
-                        label=f"{rows[-1]['Ni']} $\\times$ {rows[-1]['Nj']} grid with GCI band")
+                        label=f"{rows[-1]['Ni']} $\\times$ {rows[-1]['Nj']} grid with GCI band\n($M_\\infty$ = 3, shifted right for clarity)")
         a2.legend(handles=[h], loc="upper right", fontsize="small")
     a2.axhline(0, color="black", lw=0.8)
     a2.set_xlabel(hs.axis_label("Free-stream Mach number", r"M_\infty"))
@@ -179,16 +179,36 @@ def make_figures():
     hs.title(ax, "Inviscid bow-shock standoff on a circular cylinder, $\\gamma$ = 1.4")
     hs.save(fig, FIG / "blunt_standoff")
 
-    fig, ax = plt.subplots(figsize=hs.figsize("web", 0.55, width=6.0))
-    colors = [hs.OKABE_ITO[k] for k in ("blue", "vermillion", "green", "purple", "orange")]
-    for M, col in zip(Ms_run, colors):      # solid lines: dashes break up on noisy residuals
+    fig, ax = plt.subplots(figsize=hs.figsize("web", 0.68, width=6.0))
+    colors = [hs.TOL_MUTED[k] for k in ("indigo", "teal", "wine", "green", "olive")]
+    # The cases that do not converge settle into a fast limit cycle. Drawn raw over 15,000 iterations it
+    # fills in as a solid block, so the main axes show its envelope (band) and mean (line), and the inset
+    # shows the cycle itself over a short window.
+    WIN, Z0, ZN = 60, 12000, 150
+    inset = ax.inset_axes([0.47, 0.53, 0.5, 0.23])
+    for M, col in zip(Ms_run, colors):
         res = c[f"res_M{M:g}"]
-        ax.semilogy(np.arange(1, res.size + 1), res, color=col, lw=0.9, label=f"$M_\\infty$ = {M:g}")
+        it = np.arange(1, res.size + 1)
+        if res.size > Z0 + ZN:
+            k = res.size // WIN * WIN
+            blocks = res[:k].reshape(-1, WIN)
+            mid = it[:k].reshape(-1, WIN).mean(axis=1)
+            late = mid > 3000                   # before that the raw line is readable
+            ax.semilogy(it[it <= 3000 + WIN], res[it <= 3000 + WIN], color=col, lw=0.9)
+            ax.fill_between(mid[late], blocks.min(axis=1)[late], blocks.max(axis=1)[late], color=col, alpha=0.3, lw=0)
+            ax.semilogy(mid[late], np.exp(np.log(blocks).mean(axis=1))[late], color=col, lw=1.1, label=f"$M_\\infty$ = {M:g}")
+            inset.semilogy(it[Z0:Z0 + ZN], res[Z0:Z0 + ZN], color=col, lw=0.9)
+        else:
+            ax.semilogy(it, res, color=col, lw=0.9, label=f"$M_\\infty$ = {M:g}")
+    inset.set_title(f"The limit cycle, iterations {Z0:,} to {Z0 + ZN:,}", fontsize="small")
+    inset.tick_params(labelsize="x-small")
+    inset.set_xlim(Z0, Z0 + ZN)
     ax.axvline(1500, color=hs.GREY, lw=0.8, ls=":")
-    ax.text(1600, 1, "second order on", color=hs.GREY, va="top")
+    ax.text(1600, 5, "second order on", color=hs.GREY, va="top")
+    ax.set_ylim(top=40)
     ax.set_xlabel("Iteration")
     ax.set_ylabel("Density residual (relative to first)")
-    ax.legend(ncol=3, loc="upper right")
+    ax.legend(ncol=5, loc="upper right", title="Band: range over 60 iterations. Line: mean.", title_fontsize="small")
     hs.title(ax, "Convergence history, HLL + van Leer")
     hs.save(fig, FIG / "blunt_residuals")
 
