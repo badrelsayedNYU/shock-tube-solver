@@ -181,34 +181,27 @@ def make_figures():
 
     fig, ax = plt.subplots(figsize=hs.figsize("web", 0.68, width=6.0))
     colors = [hs.TOL_MUTED[k] for k in ("indigo", "teal", "wine", "green", "olive")]
-    # The cases that do not converge settle into a fast limit cycle. Drawn raw over 15,000 iterations it
-    # fills in as a solid block, so the main axes show its envelope (band) and mean (line), and the inset
-    # shows the cycle itself over a short window.
-    WIN, Z0, ZN = 60, 12000, 150
+    # The cases that do not converge settle into a fast limit cycle. The raw history is drawn as usual
+    # (over 15,000 iterations the cycle fills in as a band); the inset shows the cycle over a short window.
+    Z0, ZN = 12000, 150
     inset = ax.inset_axes([0.47, 0.53, 0.5, 0.23])
-    for M, col in zip(Ms_run, colors):
+    for M, col in zip(Ms_run, colors):      # solid lines: dashes break up on noisy residuals
         res = c[f"res_M{M:g}"]
         it = np.arange(1, res.size + 1)
+        ax.semilogy(it, res, color=col, lw=0.6, label=f"$M_\\infty$ = {M:g}")
         if res.size > Z0 + ZN:
-            k = res.size // WIN * WIN
-            blocks = res[:k].reshape(-1, WIN)
-            mid = it[:k].reshape(-1, WIN).mean(axis=1)
-            late = mid > 3000                   # before that the raw line is readable
-            ax.semilogy(it[it <= 3000 + WIN], res[it <= 3000 + WIN], color=col, lw=0.9)
-            ax.fill_between(mid[late], blocks.min(axis=1)[late], blocks.max(axis=1)[late], color=col, alpha=0.3, lw=0)
-            ax.semilogy(mid[late], np.exp(np.log(blocks).mean(axis=1))[late], color=col, lw=1.1, label=f"$M_\\infty$ = {M:g}")
             inset.semilogy(it[Z0:Z0 + ZN], res[Z0:Z0 + ZN], color=col, lw=0.9)
-        else:
-            ax.semilogy(it, res, color=col, lw=0.9, label=f"$M_\\infty$ = {M:g}")
     inset.set_title(f"The limit cycle, iterations {Z0:,} to {Z0 + ZN:,}", fontsize="small")
     inset.tick_params(labelsize="x-small")
     inset.set_xlim(Z0, Z0 + ZN)
     ax.axvline(1500, color=hs.GREY, lw=0.8, ls=":")
-    ax.text(1600, 5, "second order on", color=hs.GREY, va="top")
-    ax.set_ylim(top=40)
+    ax.text(1600, 3, "second order on", color=hs.GREY, va="top")
+    ax.set_ylim(top=20)
     ax.set_xlabel("Iteration")
     ax.set_ylabel("Density residual (relative to first)")
-    ax.legend(ncol=5, loc="upper right", title="Band: range over 60 iterations. Line: mean.", title_fontsize="small")
+    leg = ax.legend(ncol=5, loc="upper right")
+    for h in leg.get_lines():
+        h.set_linewidth(1.6)
     hs.title(ax, "Convergence history, HLL + van Leer")
     hs.save(fig, FIG / "blunt_residuals")
 
