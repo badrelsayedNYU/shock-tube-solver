@@ -27,13 +27,14 @@ CACHE = RES / "cache" / "blunt_sweep.npz"   # git-ignored; lets figures be redra
 
 
 MAX_ITERS = 15000
+MONITOR = 50  # the standoff is recorded this often, for the convergence figure
 WINDOW = 10   # monitor points (500 iterations apart) for the iterative spread of the standoff
 
 
 def run(M, Ni, Nj, flux="hll"):
     grid = b.make_grid(Ni, Nj, b.outer_radius(M), 1.03 ** (64 / Ni))
     t0 = time.perf_counter()
-    r = b.solve(M, grid=grid, flux=flux, max_iters=MAX_ITERS, first_order_iters=1500, tol=1e-4, monitor_every=500)
+    r = b.solve(M, grid=grid, flux=flux, max_iters=MAX_ITERS, first_order_iters=1500, tol=1e-4, monitor_every=MONITOR)
     return r, time.perf_counter() - t0
 
 
@@ -44,7 +45,7 @@ def _run(case):
 def spread(r):
     """max - min of the standoff over the last WINDOW monitor points (iterative uncertainty), for
     runs that stopped at the cap; NaN for runs that reached the residual target."""
-    h = [d for _, d in r.history[-WINDOW:]]
+    h = [d for it, d in r.history if it % 500 == 0][-WINDOW:]
     return float(np.ptp(h)) if not r.converged and len(h) == WINDOW else float("nan")
 
 
@@ -121,7 +122,7 @@ def main():
                         **{f"{k}_M{M:g}": v for M, r in keep.items()
                            for k, v in (("xc", r.grid.xc), ("yc", r.grid.yc),
                                         ("mach", b.mach_field(r)), ("u", r.W[1]), ("v", r.W[2]),
-                                        ("res", r.residuals))})
+                                        ("res", r.residuals), ("hist", np.array(r.history)))})
     make_figures()
 
 
@@ -171,7 +172,7 @@ def make_figures():
         g = gci(phi, [int(r["Ni"]) * int(r["Nj"]) for r in rows])
         band = 100 * g["gci"] * phi[-1] / b.billig_standoff(3.0)
         h = a2.errorbar(3.15, pct(3.0, phi[-1]), yerr=band, fmt="D", color=teal, ms=6, capsize=3,
-                        label=f"{rows[-1]['Ni']} $\\times$ {rows[-1]['Nj']} grid with GCI band")
+                        label=f"{rows[-1]['Ni']} $\\times$ {rows[-1]['Nj']} grid with GCI band\n($M_\\infty$ = 3, shifted right for clarity)")
         a2.legend(handles=[h], loc="upper right", fontsize="small")
     a2.axhline(0, color="black", lw=0.8)
     a2.set_xlabel(hs.axis_label("Free-stream Mach number", r"M_\infty"))
@@ -179,16 +180,51 @@ def make_figures():
     hs.title(ax, "Inviscid bow-shock standoff on a circular cylinder, $\\gamma$ = 1.4")
     hs.save(fig, FIG / "blunt_standoff")
 
-    fig, ax = plt.subplots(figsize=hs.figsize("web", 0.55, width=6.0))
-    colors = [hs.OKABE_ITO[k] for k in ("blue", "vermillion", "green", "purple", "orange")]
+    # Convergence evidence in two parts: the residual history, and the quantity the study reports
+    # (the shock standoff) against iteration, with how much it still moves at the end.
+    fig, (ax, ax2) = plt.subplots(2, 1, sharex=True, figsize=hs.figsize("web", 1.12, width=6.0),
+                                  height_ratios=[1.25, 1])
+    colors = [hs.TOL_MUTED[k] for k in ("indigo", "teal", "wine", "green", "olive")]
+    # The cases that do not converge settle into a fast limit cycle. The raw history is drawn as usual
+    # (over 15,000 iterations the cycle fills in as a band); the inset shows the cycle over a short window.
+    Z0, ZN = 12000, 150
+    inset = ax.inset_axes([0.47, 0.53, 0.5, 0.23])
     for M, col in zip(Ms_run, colors):      # solid lines: dashes break up on noisy residuals
         res = c[f"res_M{M:g}"]
-        ax.semilogy(np.arange(1, res.size + 1), res, color=col, lw=0.9, label=f"$M_\\infty$ = {M:g}")
-    ax.axvline(1500, color=hs.GREY, lw=0.8, ls=":")
-    ax.text(1600, 1, "second order on", color=hs.GREY, va="top")
-    ax.set_xlabel("Iteration")
+        it = np.arange(1, res.size + 1)
+        ax.semilogy(it, res, color=col, lw=0.6, label=f"$M_\\infty$ = {M:g}")
+        if res.size > Z0 + ZN:
+            inset.semilogy(it[Z0:Z0 + ZN], res[Z0:Z0 + ZN], color=col, lw=0.9)
+        if f"hist_M{M:g}" in c:
+            hi, d = c[f"hist_M{M:g}"].T
+            capped = res.size >= MAX_ITERS
+            tail = d[hi > hi[-1] - 5000]
+            ref = tail.mean() if capped else d[-1]
+            dev = 100 * np.abs(d / ref - 1)
+            ax2.semilogy(hi[dev > 0], dev[dev > 0], color=col, lw=1.0)
+            if capped:      # how much the standoff still moves, written next to its curve
+                sw = 100 * np.ptp(tail) / ref
+                e = int(np.floor(np.log10(sw)))
+                txt = f"{sw:.1g}%" if e >= -4 else f"{sw / 10 ** e:.0f} × $10^{{{e}}}$%"
+                ax2.text(14900, dev[hi > 12000].max() * 6,
+                         f"$M_\\infty$ = {M:g}: still moves by {txt}", color=col, ha="right",
+                         va="bottom", fontsize="small")
+    inset.set_title(f"The limit cycle, iterations {Z0:,} to {Z0 + ZN:,}", fontsize="small")
+    inset.tick_params(labelsize="x-small")
+    inset.set_xlim(Z0, Z0 + ZN)
+    for a in (ax, ax2):
+        a.axvline(1500, color=hs.GREY, lw=0.8, ls=":")
+    ax.text(1600, 3, "second order on", color=hs.GREY, va="top")
+    ax.set_ylim(top=20)
     ax.set_ylabel("Density residual (relative to first)")
-    ax.legend(ncol=3, loc="upper right")
+    leg = ax.legend(ncol=5, loc="upper right")
+    for h in leg.get_lines():
+        h.set_linewidth(1.6)
+    ax2.set_xlabel("Iteration")
+    ax2.set_ylabel("Standoff, distance from\nits final value (%)")
+    ax2.text(1750, 2e-5, "$M_\\infty$ = 4 and 6 stop early:\nresidual target reached", color=hs.GREY,
+             va="top", fontsize="small")
+    ax2.set_ylim(1e-10, 3e2)
     hs.title(ax, "Convergence history, HLL + van Leer")
     hs.save(fig, FIG / "blunt_residuals")
 

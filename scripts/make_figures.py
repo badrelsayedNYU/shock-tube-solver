@@ -149,13 +149,6 @@ def fig_expansion_shock(N=100):
     hs.save(fig, FIG_DIR / "roe_expansion_shock_modsod")
 
 
-def failure_box(ax, text, loc=(0.03, 0.97), ha="left", va="top"):
-    ax.text(*loc, text, transform=ax.transAxes, ha=ha, va=va, color=OI["vermillion"],
-            fontsize=hs.current().font_pt - 1.5, zorder=6,
-            bbox=dict(facecolor="white", edgecolor=OI["vermillion"], lw=0.8, alpha=0.95,
-                      boxstyle="square,pad=0.35"))
-
-
 def fig_positivity_123(N=100):
     """§6.5b: 123 problem, Roe with/without fix vs. Rusanov and HLLC."""
     case = CASES["123"]
@@ -170,16 +163,15 @@ def fig_positivity_123(N=100):
         try:
             res = solve(case, N=N, flux=flux)
         except PositivityError as err:
-            failures.append(f"{label}: FAILED at t = {err.t:.3g} (step 1 = first dt),\n"
-                            f"  cell {err.cell}, x = {err.x:.3f}: "
-                            f"$\\rho$ = {err.rho:.3g}, $p$ = {err.p:.3g}")
+            failures.append(f"{label}: FAILED at $t$ = {err.t:.3g}, first step "
+                            f"($x$ = {err.x:.3f}, $\\rho$ = {err.rho:.3g}, $p$ = {err.p:.3g})")
             print(f"  {label}: {err}")
             continue
         plot_profiles(axes, res.x, res.W, case.gamma,
                       **points(FLUX_STYLE[flux], label=f"{label}, $N$ = {N}"))
     label_axes(axes)
-    if failures:
-        failure_box(axes[0, 1], "\n".join(failures))
+    if failures:   # below the panels, so the note covers no curve
+        fig.supxlabel("\n".join(failures), color=OI["vermillion"], fontsize=hs.current().font_pt)
     hs.title(fig, f'"123" double rarefaction, $t$ = {case.t_end}: first-order schemes '
                   f"(CFL 0.8, {NONDIM % case.gamma})")
     top_legend(fig, axes)
@@ -210,6 +202,7 @@ def fig_first_vs_second_order_sod(N=100, preset="web", out=None):
         for ax in axes[-1]:
             ax.set_xticks([0, 0.5, 1.0])
     if social:
+        fig.get_layout_engine().set(rect=(0, 0.03, 1, 0.97))   # bottom strip for the address
         fig.text(0.99, 0.003, "github.com/badrelsayedNYU/shock-tube-solver", ha="right",
                  va="bottom", color=hs.GREY, fontsize=hs.current().font_pt - 4)
         fig.suptitle("Sod shock tube: HLLC Euler solver vs. exact Riemann solution\n"
@@ -237,7 +230,7 @@ def fig_overlay(case_name, N=100, limiter="vanleer"):
     w = hs.figsize("web")[0]
     fig, axes = plt.subplots(4, 3, figsize=(w, w * 1.02), sharex=True, sharey="row")
     for col, (flux, title) in enumerate(fluxes):
-        axes[0, col].set_title(title)
+        failures = []
         for ax, y in zip(axes[:, col], rows(We)):
             ax.plot(x, y, **exact())
         for lim, style, label in (("none", FIRST_ORDER, "1st order"),
@@ -245,12 +238,14 @@ def fig_overlay(case_name, N=100, limiter="vanleer"):
             try:
                 res = solve(case, N=N, flux=flux, limiter=lim)
             except PositivityError as err:
-                failure_box(axes[3 if lim == "none" else 2, col],
-                            f"{label}: FAILED\n$p$ < 0 at $t$ = {err.t:.2g}, $x$ = {err.x:.3f}",
-                            loc=(0.5, 0.5), ha="center", va="center")
+                failures.append(f"{'1st order' if lim == 'none' else '2nd order'} FAILED: $p$ < 0 at $t$ = {err.t:.2g}")
                 continue
             for ax, y in zip(axes[:, col], rows(res.W)):
                 ax.plot(res.x, y, **points(style, label=label, ms=hs.current().line_scale * 2.8))
+        if failures:   # in the column header, so the note covers no curve
+            axes[0, col].text(0.5, 1.03, "\n".join(failures), transform=axes[0, col].transAxes, ha="center",
+                              va="bottom", color=OI["vermillion"], fontsize=hs.current().font_pt - 1)
+        axes[0, col].set_title(title, pad=6 + 11 * len(failures))
     for ax, lab in zip(axes[:, 0], VAR_LABELS):
         ax.set_ylabel(lab)
     for ax in axes[-1]:
