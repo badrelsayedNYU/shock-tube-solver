@@ -8,17 +8,22 @@ Checks, per run:
   two ways    Fluent's reported face heat flux against q = k (T_cell - T_wall) / d_n from its own first-cell
               temperature, with d_n along the wall normal and k at the mean of the two temperatures
               (runs whose field file is in the repository).
+  energy      wall heat rate against the heat leaving through the far field, both as Fluent's flux report
+              gives them (read from <prefix>_results.json; the adiabatic run shows the level of that report).
   Lees        q/q0 against Lees' laminar distribution in its two-dimensional, local-similarity form,
 
                   q/q0 = (p/p0) u_e / sqrt(2 beta  integral_0^s (p/p0) u_e ds),   beta = du_e/ds at the nose,
 
               with u_e from the run's own wall pressure by isentropic expansion from the stagnation point.
-Grid uncertainty (GCI, Celik et al. 2008) of the stagnation heat flux and the total heat rate is given only
-for three usable meshes run with the same flux scheme.
+Grid uncertainty (GCI, Celik et al. 2008) of drag, total heat rate and stagnation heat flux is given only for
+three usable meshes run with the same flux scheme, and only where the three values change monotonically;
+otherwise the spread between the meshes is printed instead.
 
 Usage: python scripts/heat_flux_from_fluent.py
 """
 import csv
+import json
+import re
 from pathlib import Path
 
 import numpy as np
@@ -48,6 +53,16 @@ RUNS = {
 def conductivity(T):
     """Sutherland viscosity (three-coefficient) times c_p / Pr, W/(m K)."""
     return 1.716e-5 * (T / 273.11) ** 1.5 * (273.11 + 110.56) / (T + 110.56) * CP / PR
+
+
+def fay_riddell_2d(p0, p_inf=76.45):
+    """Stagnation-line heat flux of a cylinder, W/m^2: Fay and Riddell's form with the two-dimensional
+    constant 0.57, Lewis number 1 and the Newtonian velocity gradient (1/R) sqrt(2 (p0 - p_inf) / rho_e)."""
+    mu = lambda T: conductivity(T) * PR / CP
+    rho_e, rho_w = p0 / (R_GAS * T0), p0 / (R_GAS * T_WALL)
+    dudx = np.sqrt(2 * (p0 - p_inf) / rho_e) / R_M
+    return (0.57 * PR**-0.6 * (rho_e * mu(T0)) ** 0.4 * (rho_w * mu(T_WALL)) ** 0.1 * np.sqrt(dudx)
+            * CP * (T0 - T_WALL))
 
 
 def read(path, skip=0):
@@ -94,13 +109,20 @@ def folded(th, y, th_out):
 
 
 def wall_curve(folder, prefix):
-    """Snapshot-mean wall heat flux (positive into the wall) and pressure, folded onto 0..180 deg."""
-    a = read(DATA / folder / f"{prefix}_wall_mean.csv", skip=2)
+    """Snapshot-mean wall heat flux (positive into the wall) and pressure, folded onto 0..180 deg.
+
+    The value at theta = 0 is the one in the file's second header line: the face values of each snapshot
+    interpolated to theta = 0 (the coarse mesh has no node there), then averaged over the snapshots.
+    """
+    path = DATA / folder / f"{prefix}_wall_mean.csv"
+    a = read(path, skip=2)
     th, q, p = a["theta_deg"], -a["heat_flux_mean"], a["pressure_mean"]
     th_out = np.r_[0.0, th[th > 0]]
     qt, qb, q_mean = folded(th, q, th_out)
     p_mean = folded(th, p, th_out)[2]
-    return th_out, q_mean, p_mean, np.abs(qt - qb).max() / np.abs(q).max(), th_out[np.abs(qt - qb).argmax()]
+    q_mean[0] = -float(re.search(r"theta = 0: mean (\S+),", path.read_text().splitlines()[1]).group(1))
+    asym = np.abs(qt - qb)
+    return th_out, q_mean, p_mean, asym.max() / np.abs(q).max(), th_out[asym.argmax()]
 
 
 def two_way(folder, prefix, mesh):
@@ -137,11 +159,15 @@ def main():
                    header="theta_deg,pressure_Pa,q_W_m2,q_over_q0,lees_2d", comments="")
         tw = two_way(folder, prefix, mesh)
         wall = wall_heat_rate(folder, prefix)
+        res = json.load(open(DATA / folder / f"{prefix}_results.json"))
         at = lambda t, y: float(np.interp(t, th, y))
         rows.append(dict(
             run=run, mesh=mesh, scheme=scheme, cells=n.make_full_grid(**c.GRIDS[mesh]).xc.size,
             usable=bool(usable), asymmetry_pct_of_peak=float(100 * asym), asymmetry_at_deg=float(asym_at),
             q0_W_m2=float(q[0]), p0_Pa=float(p[0]), wall_heat_rate_W_m=float(wall),
+            cd=res["cd_mean"], cd_spread_last_1000=res["cd_last_max"] - res["cd_last_min"],
+            courant_reductions=res["reductions_total"],
+            energy_imbalance_pct=100 * (res["Q_wall"] + res["Q_far"]) / abs(res["Q_wall"]),
             two_way_largest_pct="" if tw is None else float(100 * tw[0]),
             two_way_nose_pct="" if tw is None else float(100 * tw[1]),
             **{f"cfd_over_lees_{t}deg_pct": 100 * (at(t, q) / q[0] / at(t, lees) - 1) for t in (15, 30, 45, 60, 75, 90)}))
@@ -153,15 +179,26 @@ def main():
             w.writerow({k: (f"{v:.6g}" if isinstance(v, float) else v) for k, v in r.items()})
     for r in rows:
         print({k: (round(v, 4) if isinstance(v, float) else v) for k, v in r.items()})
+    adi = json.load(open(DATA / "A_adiabatic_medium" / "adiabatic_results.json"))
+    print(f"adiabatic run: Cd {adi['cd_total']:.6f}, far-field flux report {adi['Q_far']:.2f} W/m with no wall heat")
+    best = done.get("fine_ausm") or done.get("fine_roe")
+    if best:
+        fr = fay_riddell_2d(best["p0_Pa"])
+        print(f"Fay-Riddell estimate {fr:.0f} W/m2; {best['run']} is {100 * (best['q0_W_m2'] / fr - 1):+.1f} % from it")
     for scheme in ("ausm", "roe"):
         three = [done.get(f"{m}_{scheme}") for m in ("coarse", "medium", "fine")]
         if any(r is None or not r["usable"] for r in three):
             print(f"{scheme}: no grid uncertainty (needs three usable meshes)")
             continue
-        for key in ("q0_W_m2", "wall_heat_rate_W_m"):
-            g = gci([r[key] for r in three], [r["cells"] for r in three])
-            print(f"{scheme} {key}: {[round(r[key], 2) for r in three]}  GCI fine {100 * g['gci']:.2f} %, "
-                  f"observed order {g['p']:.2f}, Richardson {g['ext']:.2f}, monotone {g['monotone']}")
+        for key in ("cd", "wall_heat_rate_W_m", "q0_W_m2"):
+            v = [r[key] for r in three]
+            g = gci(v, [r["cells"] for r in three])
+            if g["monotone"]:
+                print(f"{scheme} {key}: {[round(x, 6) for x in v]}  GCI fine {100 * g['gci']:.2f} %, "
+                      f"observed order {g['p']:.2f}, Richardson {g['ext']:.6g}")
+            else:
+                print(f"{scheme} {key}: {[round(x, 6) for x in v]}  not monotonic, no GCI; "
+                      f"spread {100 * (max(v) - min(v)) / v[-1]:.2f} % of the fine value")
 
 
 if __name__ == "__main__":

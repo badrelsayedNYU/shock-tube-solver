@@ -5,6 +5,7 @@
 
 heat_flux_vs_lees.png      q/q0 round the cylinder against Lees' distribution, and their difference
 heat_flux_roe_vs_ausm.png  nose heat flux on the medium mesh with the two flux schemes
+heat_flux_grid.png         stagnation heat flux on the three meshes with the two flux schemes
 """
 import csv
 from pathlib import Path
@@ -54,13 +55,19 @@ def vs_lees(rows):
     ax.set_ylabel(hs.axis_label("Heat flux over its stagnation value", "q/q_0", "dimensionless"))
     ax.set_ylim(0, 1.05)
     bx.axhline(0, color=hs.GREY, lw=0.6)
+    for other in ("coarse_ausm", "medium_ausm"):
+        if other != run and other in rows and rows[other]["usable"] == "True":
+            b = read(HERE / f"heat_flux_{other}.csv")
+            k = b["theta_deg"] <= 90
+            bx.plot(b["theta_deg"][k], 100 * (b["q_over_q0"][k] / b["lees_2d"][k] - 1), color=hs.GREY, lw=0.8)
     bx.plot(th[fore], diff, color=hs.SERIES[0])
     bx.set_ylabel("Fluent over Lees − 1, %")
     bx.set_xlabel(hs.axis_label("Angle from the stagnation point", r"\theta", "deg"))
     bx.set_xlim(0, 180)
     bx.set_xticks(np.arange(0, 181, 30))
     bx.set_ylim(-1, 8)
-    bx.text(94, 4, "Lees is shown to 90°", color=hs.GREY, ha="left", va="center", bbox=BOX)
+    bx.text(94, 5.5, "Lees is shown to 90°", color=hs.GREY, ha="left", va="center", bbox=BOX)
+    bx.text(94, 2.5, "grey: coarse and medium meshes", color=hs.GREY, ha="left", va="center", bbox=BOX)
     hs.save(fig, HERE / "heat_flux_vs_lees", "web")
 
 
@@ -89,7 +96,32 @@ def roe_vs_ausm(rows):
     hs.save(fig, HERE / "heat_flux_roe_vs_ausm", "web")
 
 
+def grid(rows):
+    meshes = ("coarse", "medium", "fine")
+    cells = [int(rows[f"{m}_ausm"]["cells"]) for m in meshes]
+    q = {s: [float(rows[f"{m}_{s}"]["q0_W_m2"]) / 1e3 if rows[f"{m}_{s}"]["usable"] == "True" else np.nan
+             for m in meshes] for s in ("ausm", "roe")}
+    above = 100 * (q["ausm"][1] / q["ausm"][2] - 1)
+    hs.use("web")
+    fig, ax = plt.subplots(figsize=hs.figsize("web", aspect=0.5))
+    hs.title(fig, f"Stagnation heat flux does not converge in one direction: with AUSM the medium mesh is\n"
+                  f"{above:.1f}% above the fine one, so no grid uncertainty is quoted")
+    x = np.arange(3)
+    ax.plot(x, q["roe"], color=hs.GREY, marker="s", ls="none", ms=1.6 * plt.rcParams["lines.markersize"])
+    ax.plot(x, q["ausm"], color=hs.SERIES[0], marker="o", ls="-", ms=1.6 * plt.rcParams["lines.markersize"])
+    ax.text(1.06, q["ausm"][1], "AUSM", color=hs.SERIES[0], ha="left", va="center", bbox=BOX)
+    ax.text(0.06, q["roe"][0], "Roe-FDS", color=hs.GREY, ha="left", va="center", bbox=BOX)
+    ax.annotate("Roe-FDS on the medium mesh:\nlopsided, not usable", xy=(1, 79.72), xytext=(1, 79.95),
+                color=hs.GREY, ha="center", va="bottom", arrowprops=dict(arrowstyle="->", color=hs.GREY, lw=0.6))
+    ax.set_xticks(x, [f"{m}\n{c:,} cells" for m, c in zip(meshes, cells)])
+    ax.set_xlim(-0.4, 2.4)
+    ax.set_ylim(79.7, 81.9)
+    ax.set_ylabel(hs.axis_label("Stagnation heat flux", "q_0", "kW/m²"))
+    hs.save(fig, HERE / "heat_flux_grid", "web")
+
+
 if __name__ == "__main__":
     rows = summary()
     vs_lees(rows)
     roe_vs_ausm(rows)
+    grid(rows)
