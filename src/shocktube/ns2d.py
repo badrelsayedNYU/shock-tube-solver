@@ -470,6 +470,16 @@ def stagnation_pressure(res):
     return p0 / (1.0 / res.gas.g)
 
 
+def wall_normal_distance(grid):
+    """Distance from each wall face to its first cell centre along the wall normal, the same one the
+    viscous flux uses. The grid lines lean away from the normal, so the straight-line distance
+    between the two points is longer and would underestimate the wall shear."""
+    xf = 0.5 * (grid.xn[0, 1:] + grid.xn[0, :-1])
+    yf = 0.5 * (grid.yn[0, 1:] + grid.yn[0, :-1])
+    nx, ny = _unit(grid.Si[:, 0])
+    return (grid.xc[0] - xf) * nx + (grid.yc[0] - yf) * ny
+
+
 def wall_distributions(res):
     """theta (deg, cell centres), wall pressure coefficient Cp, skin-friction coefficient Cf
     (signed: positive when the near-wall flow runs from the stagnation point towards the wake on
@@ -483,9 +493,7 @@ def wall_distributions(res):
     Cp = (p - 1.0 / g) / q_inf
     Tw = g * p / rho
     if res.gas.viscous:
-        xf = 0.5 * (grid.xn[0, 1:] + grid.xn[0, :-1])
-        yf = 0.5 * (grid.yn[0, 1:] + grid.yn[0, :-1])
-        dn = np.hypot(grid.xc[0] - xf, grid.yc[0] - yf)
+        dn = wall_normal_distance(grid)
         # tangent pointing towards increasing theta (round the body from the nose to the wake on top)
         tx, ty = np.sin(th), np.cos(th)
         ut = u * tx + v * ty

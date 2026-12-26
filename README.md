@@ -236,11 +236,11 @@ The flow separates at 158° from the stagnation point, and a pair of counter-rot
 
 | | Standoff Δ/R | Separation | Recirculation L/R | C_d |
 |---|---|---|---|---|
-| This solver, fine grid | 0.619 | 158.1° | 0.545 | 1.428 |
-| This solver, medium grid | 0.619 | 158.1° | 0.539 | 1.427 |
+| This solver, fine grid | 0.619 | 158.1° | 0.545 | 1.441 |
+| This solver, medium grid | 0.619 | 158.1° | 0.539 | 1.440 |
 | Ansys Fluent, medium mesh | 0.618 | 158.2° | 0.536 | 1.440 |
 
-On the same (medium) mesh, standoff, separation, recirculation length and pressure drag agree with Fluent to within 0.6 %, and total drag to within 0.9 %. (The fine-grid recirculation length, 0.545, is 1.7 % above Fluent's medium-mesh value.) Fluent reports about 11 % more skin-friction drag. Computed from Fluent's own velocity field, though, the skin friction matches this solver within 0.6 % at every angle and the friction drag is identical (0.118), so the flows are the same and the gap comes from how Fluent reports wall shear. Details are in [verification/fluent_cylinder_M4](verification/fluent_cylinder_M4/README.md).
+On the same (medium) mesh, standoff, separation and recirculation length agree with Fluent to within 0.6 %, and pressure, friction and total drag to within 0.2 %. (The fine-grid recirculation length, 0.545, is 1.7 % above Fluent's medium-mesh value.) The skin friction follows Fluent's to within 0.7 % between 30° and 110°, where it is largest. An earlier version of this page gave a friction drag 11 % below Fluent's. That was an error in this solver's post-processing, now fixed; the flow solution did not change. Details are in [verification/fluent_cylinder_M4](verification/fluent_cylinder_M4/README.md).
 
 ![Wall pressure, skin friction, stagnation line and wake axis: three grids and Fluent](figures/ns_cylinder_verification.png)
 
@@ -269,19 +269,19 @@ So the inviscid fluxes, MUSCL reconstruction, Green–Gauss viscous gradients wi
 
 | Quantity | Fine grid | Observed order | GCI |
 |---|---|---|---|
-| C_d | 1.4279 ± 0.0017 | 1.97 | 0.12% |
+| C_d | 1.4414 ± 0.0017 | 1.97 | 0.12% |
 | C_d pressure | 1.3099 ± 0.0016 | 2.06 (capped 2) | 0.12% |
-| C_d friction | 0.1180 ± 0.0023 | 0.13 | 1.95% |
+| C_d friction | 0.1314 ± 0.0027 | 0.12 | 2.06% |
 | Standoff Δ/R | 0.6192 ± 0.0003 | 6.69 (capped 2) | 0.05% |
-| Separation (deg) | 158.12 ± 0.01 | 9.96 (capped 2) | 0.01% |
+| Separation (deg) | 158.12 ± 0.01 | 10.00 (capped 2) | 0.01% |
 | Recirculation L/R | 0.5446 ± 0.0066 | 2.68 (capped 2) | 1.21% |
 | p₀/p∞ | 21.050 ± 0.053 | 2.35 (capped 2) | 0.25% |
 
-The coarse run stopped at its iteration cap and still oscillates slightly (C_d by 0.004 over its last 10 000 iterations), which is about the size of the coarse–medium difference, so the coarse-grid point carries iterative as well as discretization error. The medium and fine runs met the steady-state test. The friction-drag order is low because it hardly changes between grids (0.1178, 0.1179, 0.1180), so its 2 % band is conservative.
+The coarse run stopped at its iteration cap and still oscillates slightly (C_d by 0.004 over its last 10 000 iterations), which is about the size of the coarse–medium difference, so the coarse-grid point carries iterative as well as discretization error. The medium and fine runs met the steady-state test. The friction-drag order is low because it hardly changes between grids (0.1312, 0.1313, 0.1314), so its 2 % band is conservative.
 
 **Euler standoff, M = 3.** The same procedure on the three Euler grids gives 0.697 ± 0.008 R (GCI 1.2%, observed order 0.68, [results/blunt_gci.md](results/blunt_gci.md)). The low observed order means the finest grid is not yet in the asymptotic range for this quantity, so the band is an estimate, not a bound.
 
-**Validation summary.** Stagnation pressure matches the exact pitot formula within 0.2 % for M = 2–6. On the same (medium) mesh, the Navier–Stokes solution agrees with Ansys Fluent to within 1 % in drag and 0.2 % in standoff. The Euler standoff sits above Billig's empirical correlation at low Mach number (see the 2D Euler section).
+**Validation summary.** Stagnation pressure matches the exact pitot formula within 0.2 % for M = 2–6. On the same (medium) mesh, the Navier–Stokes solution agrees with Ansys Fluent to within 0.1 % in drag and 0.2 % in standoff. The Euler standoff sits above Billig's empirical correlation at low Mach number (see the 2D Euler section).
 
 ## Takeaways
 

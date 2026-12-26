@@ -1,10 +1,8 @@
 """Skin friction recomputed from Fluent's own cell-centre velocity field (verification aid).
 
-Fluent's reported wall shear (fluent_wall.csv) sits up to ~15 % above this solver between 30 and
-110 deg. This script takes Fluent's first-cell velocity and temperature on the same medium mesh and
-applies the solver's wall-shear formula, tau = mu(T) u_t / d_n (one-sided difference to the no-slip
-wall). If the two flow solutions agree, the result matches this solver's Cf; any remaining gap is in
-how Fluent evaluates and reports wall shear, not in the flow.
+Takes Fluent's first-cell velocity and temperature on the same medium mesh and applies the solver's
+wall-shear formula, tau = mu(T) u_t / d_n (one-sided difference to the no-slip wall, d_n along the
+wall normal), for comparison with this solver's Cf and with the wall shear Fluent reports.
 
 Writes verification/fluent_cylinder_M4/cf_from_fluent_field.csv and prints the friction drag.
 Usage: python scripts/cf_from_fluent_field.py
@@ -33,9 +31,7 @@ def main():
     assert d.max() < 1e-3, f"Fluent cells do not coincide with the solver's first cells (max offset {d.max():.2e} R)"
     a_inf = U_INF / c.M_INF                    # solver velocities are in units of the free-stream sound speed
     u, v, T = f["x_velocity"][k] / a_inf, f["y_velocity"][k] / a_inf, f["temperature"][k] / T_INF
-    xf = 0.5 * (grid.xn[0, 1:] + grid.xn[0, :-1])
-    yf = 0.5 * (grid.yn[0, 1:] + grid.yn[0, :-1])
-    dn = np.hypot(grid.xc[0] - xf, grid.yc[0] - yf)
+    dn = n.wall_normal_distance(grid)
     ut = u * np.sin(thr) + v * np.cos(thr)
     q_inf = 0.5 * c.M_INF**2
     Cf_fluent_field = gas.mu(T) * ut / dn / q_inf
