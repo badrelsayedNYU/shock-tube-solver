@@ -1,0 +1,112 @@
+{
+ "run": "A",
+ "mesh": "medium",
+ "wall_T": null,
+ "cd_pressure": 1.3087725,
+ "cd_viscous": 0.13149742,
+ "cd_total": 1.4402699,
+ "force_total": 12.332182,
+ "iterations": 9000,
+ "wall_s": 992.1651029586792,
+ "cores": 4,
+ "Q_wall": -8.00013244157948e-13,
+ "Q_far": 2.315583779592998,
+ "Hflow_far": 3.968582326444448,
+ "mdot_far": -5.307771172580189e-08,
+ "cells": 40960,
+ "stages": [
+  {
+   "first": 1,
+   "last": 200,
+   "scheme": "first-order-upwind",
+   "courant": 1,
+   "reductions": 0
+  },
+  {
+   "first": 201,
+   "last": 500,
+   "scheme": "first-order-upwind",
+   "courant": 2,
+   "reductions": 0
+  },
+  {
+   "first": 501,
+   "last": 2000,
+   "scheme": "first-order-upwind",
+   "courant": 5,
+   "reductions": 0
+  },
+  {
+   "first": 2001,
+   "last": 5000,
+   "scheme": "second-order-upwind",
+   "courant": 5,
+   "reductions": 0
+  },
+  {
+   "first": 5001,
+   "last": 9000,
+   "scheme": "second-order-upwind",
+   "courant": 10,
+   "reductions": 0
+  }
+ ],
+ "reductions_total": 0,
+ "end_courant": null,
+ "extra_courant": 10,
+ "cd_mean": 1.4402746811495755,
+ "Q_mean": 6.000099331148251e-14,
+ "cd_mean_crossings": 23,
+ "windows": [
+  {
+   "last": 9000,
+   "cd_mean": 1.4402746811495755,
+   "cd_min": 1.44026605703565,
+   "cd_max": 1.440292730499874,
+   "q_mean": 6.000099331148256e-14,
+   "q_min": -5.714380315371319e-12,
+   "q_max": 6.628681165831526e-12
+  }
+ ],
+ "cd_change": 1.8519767729962692e-05,
+ "q_change": null,
+ "extension_blocks": 0,
+ "cd_last_min": 1.44026605703565,
+ "cd_last_max": 1.440292730499874,
+ "q_last_min": -5.714380315371319e-12,
+ "q_last_max": 6.628681165831526e-12,
+ "symmetry_ok": null,
+ "mean_drift": [
+  1.703041764541076e-05
+ ],
+ "spread_ratio": [
+  0.41819202834706426
+ ],
+ "conv_ok": true,
+ "go": true,
+ "residuals": {
+  "continuity": 1.4746e-05,
+  "x-velocity": 1.1957e-06,
+  "y-velocity": 6.8622e-06,
+  "energy": 1.4161e-05
+ },
+ "residual_trend": [
+  0.9946373515914373,
+  0.9969418073014495,
+  0.9965839090768667,
+  0.9955019150821525
+ ],
+ "checks": {
+  "settings all match the table (wall as specified for this run)": true,
+  "mesh check completed, no warning before the first iteration": true,
+  "history and residuals finite (no NaN)": true,
+  "last-1000 means stable to 0.05 %": true,
+  "oscillation not growing (spread ratio <= 1.1)": true,
+  "no warning or error line other than the automatic Courant reductions": true,
+  "residuals flat or falling (trend ratio <= 1.5)": true,
+  "final case and data on disk": true
+ },
+ "warnings": 0,
+ "pauses": [],
+ "priority": "BelowNormal"
+}

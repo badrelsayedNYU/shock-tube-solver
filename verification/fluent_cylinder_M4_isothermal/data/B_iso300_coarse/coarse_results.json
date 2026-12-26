@@ -1,0 +1,214 @@
+{
+ "run": "B",
+ "mesh": "coarse",
+ "wall_T": 300.0,
+ "cd_pressure": 1.2961095,
+ "cd_viscous": 0.089990404,
+ "cd_total": 1.3860999,
+ "force_total": 11.868356,
+ "iterations": 14000,
+ "wall_s": 1255.5936331748962,
+ "cores": 4,
+ "Q_faces": -863.4691933118713,
+ "Q_nodes": -863.4691934188854,
+ "sign_ratio": -1.0000029207272514,
+ "q_stag_lin": -80059.7368595309,
+ "q_stag_fit": -80048.47084210863,
+ "q_stag_node": -80022.12353,
+ "q_stag_node_theta": -0.9944751381074848,
+ "q_abs_max": 80059.73686,
+ "q_asym_max": 742.5709699999934,
+ "Q_upper": -432.6463135999838,
+ "Q_lower": -430.82287971188765,
+ "T_adjacent_min": 300.5337415,
+ "T_adjacent_max": 309.1440365,
+ "Q_wall": -863.4691934219966,
+ "Q_far": 867.2367832123564,
+ "Hflow_far": 871.647427429969,
+ "mdot_far": 1.948767588189071e-06,
+ "H_sum_csv": 929.3491210566717,
+ "m_sum_csv": 6.389760741126738e-05,
+ "hf_far_csv": 0.0,
+ "H_in_csv": 93552.0271994386,
+ "cells": 20453,
+ "stages": [
+  {
+   "first": 1,
+   "last": 200,
+   "scheme": "first-order-upwind",
+   "courant": 1,
+   "reductions": 0
+  },
+  {
+   "first": 201,
+   "last": 500,
+   "scheme": "first-order-upwind",
+   "courant": 2,
+   "reductions": 0
+  },
+  {
+   "first": 501,
+   "last": 2000,
+   "scheme": "first-order-upwind",
+   "courant": 5,
+   "reductions": 0
+  },
+  {
+   "first": 2001,
+   "last": 5000,
+   "scheme": "second-order-upwind",
+   "courant": 5,
+   "reductions": 0
+  },
+  {
+   "first": 5001,
+   "last": 9000,
+   "scheme": "second-order-upwind",
+   "courant": 10,
+   "reductions": 334
+  },
+  {
+   "first": 9001,
+   "last": 10000,
+   "scheme": "second-order-upwind",
+   "courant": 10,
+   "reductions": 83
+  },
+  {
+   "first": 10001,
+   "last": 11000,
+   "scheme": "second-order-upwind",
+   "courant": 10,
+   "reductions": 83
+  },
+  {
+   "first": 11001,
+   "last": 12000,
+   "scheme": "second-order-upwind",
+   "courant": 10,
+   "reductions": 84
+  },
+  {
+   "first": 12001,
+   "last": 13000,
+   "scheme": "second-order-upwind",
+   "courant": 10,
+   "reductions": 83
+  },
+  {
+   "first": 13001,
+   "last": 14000,
+   "scheme": "second-order-upwind",
+   "courant": 10,
+   "reductions": 83
+  }
+ ],
+ "reductions_total": 750,
+ "end_courant": null,
+ "extra_courant": 10,
+ "cd_mean": 1.385813912618774,
+ "Q_mean": -863.4801201191884,
+ "cd_mean_crossings": 17,
+ "windows": [
+  {
+   "last": 9000,
+   "cd_mean": 1.3857791054563542,
+   "cd_min": 1.384898517181048,
+   "cd_max": 1.386749107971003,
+   "q_mean": -863.4028897868856,
+   "q_min": -865.0464906155926,
+   "q_max": -862.0088705204635
+  },
+  {
+   "last": 10000,
+   "cd_mean": 1.3858150277470573,
+   "cd_min": 1.384999532273259,
+   "cd_max": 1.38661624687671,
+   "q_mean": -863.5026367056762,
+   "q_min": -864.8435619718115,
+   "q_max": -862.1125413911194
+  },
+  {
+   "last": 11000,
+   "cd_mean": 1.3857919058573234,
+   "cd_min": 1.385073852082955,
+   "cd_max": 1.386502638684086,
+   "q_mean": -863.4110938042352,
+   "q_min": -864.6170240994901,
+   "q_max": -862.247432794965
+  },
+  {
+   "last": 12000,
+   "cd_mean": 1.3858134744447144,
+   "cd_min": 1.38517625113536,
+   "cd_max": 1.386379151703952,
+   "q_mean": -863.4877971430928,
+   "q_min": -864.4175111080812,
+   "q_max": -862.3804550696585
+  },
+  {
+   "last": 13000,
+   "cd_mean": 1.3857918981227848,
+   "cd_min": 1.385240613257057,
+   "cd_max": 1.386292873243442,
+   "q_mean": -863.4210575282416,
+   "q_min": -864.2724623989005,
+   "q_max": -862.484816529044
+  },
+  {
+   "last": 14000,
+   "cd_mean": 1.3858139126187714,
+   "cd_min": 1.385303931171282,
+   "cd_max": 1.386218914589148,
+   "q_mean": -863.480120119188,
+   "q_min": -864.1621880876097,
+   "q_max": -862.586391507397
+  }
+ ],
+ "cd_change": 0.0006601136226566206,
+ "q_change": 0.00182495981584204,
+ "extension_blocks": 5,
+ "cd_last_min": 1.385303931171282,
+ "cd_last_max": 1.386218914589148,
+ "q_last_min": -864.1621880876097,
+ "q_last_max": -862.586391507397,
+ "asym_mean_max_pct": 0.02804683954987462,
+ "asym_mean_max_theta": 43.75690454045519,
+ "symmetry_ok": true,
+ "mean_drift": [
+  1.5885607574107116e-05,
+  6.840063780302193e-05
+ ],
+ "spread_ratio": [
+  0.8695412062651536,
+  0.8814925857430292
+ ],
+ "conv_ok": false,
+ "go": true,
+ "residuals": {
+  "continuity": 0.00033347,
+  "x-velocity": 1.8068e-05,
+  "y-velocity": 0.00017503,
+  "energy": 8.6014e-05
+ },
+ "residual_trend": [
+  1.0105587393593394,
+  0.9916373849245916,
+  0.9909282896786741,
+  1.0024269989737775
+ ],
+ "checks": {
+  "settings all match the table (wall as specified for this run)": true,
+  "mesh check completed, no warning before the first iteration": true,
+  "history and residuals finite (no NaN)": true,
+  "last-1000 means stable to 0.05 %": true,
+  "oscillation not growing (spread ratio <= 1.1)": true,
+  "no warning or error line other than the automatic Courant reductions": true,
+  "residuals flat or falling (trend ratio <= 1.5)": true,
+  "final case and data on disk": true,
+  "mean heat flux symmetric top/bottom (largest difference 0.0280 % of peak, limit 1 %)": true
+ },
+ "warnings": 750,
+ "pauses": [],
+ "priority": "BelowNormal"
+}

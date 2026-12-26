@@ -1,4 +1,4 @@
-Isothermal 300 K wall, laminar Mach 4, Re_D 1000 cylinder: grid study (all numbers from the *_results.json files)
+Isothermal 300 K wall, laminar Mach 4, Re_D 1000 cylinder: grid study, Roe-FDS flux (all numbers from the *_results.json files)
 sources: coarse: B_iso300_coarse\coarse_results.json + snapshot values from coarse_cfl5_results.json; medium: C_iso300_medium\medium_results.json; fine: D_iso300_fine\fine_results.json
 
 quantity                                                coarse            medium              fine
