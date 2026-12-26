@@ -1,8 +1,8 @@
 """Finite-volume solver for the 1D Euler equations.
 
 Uniform cell-centered grid on [0, 1] with NG ghost cells per side. The semi-discrete
-operator is L(U)_i = -(F_{i+1/2} - F_{i-1/2}) / dx with MUSCL face states; forward Euler
-or SSP-RK2 advances dU/dt = L(U).
+operator is L(U)_i = -(F_{i+1/2} - F_{i-1/2}) / dx with MUSCL face states; forward Euler,
+SSP-RK2 or backward Euler (implicit.py) advances dU/dt = L(U).
 """
 
 from dataclasses import dataclass
@@ -11,6 +11,7 @@ import numpy as np
 
 from shocktube.fluxes import get_flux
 from shocktube.gas import GAMMA, cons_to_prim, prim_to_cons, sound_speed
+from shocktube.implicit import backward_euler_step
 from shocktube.reconstruction import get_limiter, muscl_faces
 
 NG = 2  # ghost cells per side
@@ -35,6 +36,7 @@ class Result:
     n_steps: int
     boundary_flux: np.ndarray  # integral over time of (F_left_face - F_right_face), shape (3,)
     n_fallback: int = 0        # cell-stages where the positivity fallback zeroed the slopes
+    n_newton: int = 0          # total Newton iterations (backward Euler only)
 
 
 def make_grid(N):
@@ -117,6 +119,7 @@ def solve(case, N=400, flux="rusanov", limiter="none", time_integrator=None, cfl
     to SSP-RK2 with CFL 0.5. The last step is clipped to land on t_end. Positivity is
     checked after every stage. The time-integrated boundary flux uses the same stage
     weights as the update, so sum(U^n - U^0) dx == boundary_flux to round-off.
+    time_integrator "backward-euler" is implicit: cfl may exceed 1 (transmissive bc only).
     W_init(x) -> primitive (3, N) overrides the case's Riemann initial data.
     """
     gamma = case.gamma
@@ -125,18 +128,31 @@ def solve(case, N=400, flux="rusanov", limiter="none", time_integrator=None, cfl
     time_integrator = time_integrator or ("ssprk2" if second_order else "euler")
     cfl = cfl if cfl is not None else (0.5 if second_order else 0.8)
     flux_fn, phi = get_flux(flux), get_limiter(limiter)
-    scheme = INTEGRATORS[time_integrator]
+    implicit = time_integrator == "backward-euler"
+    if implicit and bc != "transmissive":
+        raise ValueError("backward-euler supports transmissive boundaries only")
+    scheme = None if implicit else INTEGRATORS[time_integrator]
 
     x, dx = make_grid(N)
     U0 = initial_condition(case, x) if W_init is None else prim_to_cons(W_init(x), gamma)
     check_positivity(U0, x, 0.0, gamma, " (initial data)")
 
     U = U0.copy()
-    t, n_steps, n_fallback = 0.0, 0, 0
+    t, n_steps, n_fallback, n_newton = 0.0, 0, 0, 0
     boundary_flux = np.zeros(3)
     while t < t_end:
         dt = min(cfl_time_step(U, dx, cfl, gamma), t_end - t)
         t_new = t_end if t_end - t <= dt else t + dt
+        if implicit:
+            U, F_left, F_right, nf, iterations = backward_euler_step(
+                U, dt, dx, flux_fn, phi, gamma, flux_kwargs)
+            boundary_flux += dt * (F_left - F_right)
+            n_fallback += nf
+            n_newton += iterations
+            check_positivity(U, x, t_new, gamma)
+            t = t_new
+            n_steps += 1
+            continue
         U_stage = U
         for k, ((a, b), w) in enumerate(zip(scheme["stages"], scheme["flux_weights"])):
             L, F_left, F_right, nf = spatial_operator(U_stage, dx, flux_fn, bc, phi, gamma, flux_kwargs)
@@ -148,4 +164,4 @@ def solve(case, N=400, flux="rusanov", limiter="none", time_integrator=None, cfl
         n_steps += 1
 
     return Result(x=x, W=cons_to_prim(U, gamma), U0=U0, U=U, t=t, dx=dx, n_steps=n_steps,
-                  boundary_flux=boundary_flux, n_fallback=n_fallback)
+                  boundary_flux=boundary_flux, n_fallback=n_fallback, n_newton=n_newton)
