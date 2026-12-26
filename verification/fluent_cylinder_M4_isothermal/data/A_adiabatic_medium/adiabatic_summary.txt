@@ -1,0 +1,115 @@
+Run A: laminar Mach 4, Re_D 1000 cylinder, wall adiabatic (heat flux 0), medium mesh
+Fluent 2026 R1 Student, 2-D double precision, density-based implicit, Roe-FDS, PyFluent 0.45; SI units, per metre span
+Folder: D:\ANSYS Hub\CFD\ShockTubeSolver_cylinder_M4_isothermal\A_adiabatic_medium
+
+Mesh check (from the Fluent transcript of this run)
+  40960 cells,     1 zone  ...
+  x-coordinate: min (m) = -2.000000e-02, max (m) = 5.000000e-02
+  y-coordinate: min (m) = -3.500000e-02, max (m) = 3.500000e-02
+  minimum volume (m3): 5.215604e-10
+  maximum volume (m3): 3.271091e-07
+  total volume (m3): 3.769533e-03
+  minimum face area (m2): 4.246876e-06
+  maximum face area (m2): 8.590077e-04
+  Minimum Orthogonal Quality =  8.59842e-01 cell 5703 on zone 5 (ID: 171 on partition: 0) at location (-2.51752e-03,  4.32321e-03)
+  Maximum Aspect Ratio =  2.89915e+01 cell 2563 on zone 5 (ID: 127 on partition: 0) at location (-4.99836e-03, -1.84179e-04)
+  mesh check completed ('Checking mesh ... Done.'): yes
+  warning/error/limit lines in the transcript: 0
+
+Settings read back against RUN_NOTES.md: 56/56 match (table in adiabatic_settings_check.txt)
+
+Drag along +x (reference: area 0.01 m2, rho 1.2108e-3 kg/m3, U 1189.26 m/s)
+  force [N/m]: pressure 11.206247  viscous 1.125935  total 12.332182
+  Cd:          pressure 1.308772  viscous 0.131497  total 1.440270
+  against the original adiabatic run (RUN_NOTES.md):
+    Cd pressure 1.308772 vs 1.308772: +0.0000 %
+    Cd viscous  0.131497 vs 0.131497: +0.0003 %
+    Cd total    1.440270 vs 1.440270: -0.0000 %
+  GATE (total Cd): PASS, within 0.1 %
+
+Heat (Fluent flux report 'Total Heat Transfer Rate', W per metre span; sign as Fluent reports it)
+  cylinder wall:  -8.000132e-13 W/m   (surface integral of 'heat-flux' over the wall: -8.000132e-13)
+  farfield:       +2.315584e+00 W/m   <- net total-enthalpy flux through the far field (Fluent flux report)
+  wall + farfield: +2.315584e+00 W/m (energy imbalance of the converged field)
+  cross-check: surface integral 'flow-rate' of total-enthalpy on farfield = +3.968582e+00 W/m; net mass flow through farfield -5.307771e-08 kg/(s m)
+  enthalpy reference temperature, from Fluent's own fields on farfield: area-averaged T = 290.558907 K, enthalpy = 291983.1091 J/kg, so T_ref = T - h/cp = -0.1162 K (cp = 1004.5)
+  same from the facet minima on farfield (free-stream inflow face): not obtained in this run (added to the driver afterwards)
+  how: both far-field numbers are Fluent reports on the zone 'farfield' (results.report.fluxes.heat_transfer and surface_integrals.flow_rate of total-enthalpy = sum over faces of rho (V.n) (h + V^2/2) A); not recomputed here.
+  wall area 0.031415138 m2 per metre span
+
+Material law (k and mu that Fluent exports on the wall faces, against the formulas)
+  at the wall-face temperature:     max |k/k_formula - 1| = 1.25e-10;  max |mu/mu_Sutherland - 1| = 6.35e-08
+  at the adjacent-cell temperature: max |k/k_formula - 1| = 1.25e-10;  max |mu/mu_Sutherland - 1| = 6.35e-08   (the smaller pair shows which temperature the exported wall-face k and mu belong to)
+  Pr = mu cp / k: min 0.72000, max 0.72000
+  wall face temperature: min 785.5835 K, max 926.3916 K;  adjacent cell: min 785.5835 K, max 926.3916 K
+
+Wall heat flux checks
+  sum(heat-flux x face area) from adiabatic_wall_faces.csv: -8.000132e-13 W/m
+  trapezoid of node heat-flux round the wall from adiabatic_wall.csv: -8.000132e-13 W/m
+  Fluent flux report total: -8.000132e-13 W/m
+  adiabatic wall: the heat rate is zero to round-off, so the sign convention cannot be tested in this run.
+
+Energy balance (positive = into the domain for all three Fluent numbers)
+  wall -8.000132e-13 + farfield flux report +2.315584e+00 = +2.315584e+00 W/m  (wall heat rate is zero, no percentage)
+  wall -8.000132e-13 + farfield flow-rate integral of total enthalpy +3.968582e+00 = +3.968582e+00 W/m  (wall heat rate is zero, no percentage)
+  difference between the two far-field numbers (flux report - flow-rate integral): -1.652999e+00 W/m
+
+Iterations: 9000   (cells: 40960)
+  exact iteration plan used (automatic Courant reductions = 'Divergence detected - temporarily reducing Courant number to 1'):
+       1 to    200: first-order-upwind   Courant 1      20.9 s   reductions:    0
+     201 to    500: first-order-upwind   Courant 2      32.3 s   reductions:    0
+     501 to   2000: first-order-upwind   Courant 5     158.9 s   reductions:    0
+    2001 to   5000: second-order-upwind  Courant 5     340.9 s   reductions:    0
+    5001 to   9000: second-order-upwind  Courant 10    439.2 s   reductions:    0
+  automatic Courant reductions in total: 0
+  total wall time iterating: 992 s (16.5 min) on 4 cores, Fluent at BelowNormal process priority; pauses and checkpoint writes excluded (elapsed including them: 999 s)
+  not directly comparable with the original 14.5 min (that run was at normal priority, without chunks or checkpoints)
+  each stage iterated in chunks of 500; case+data checkpoints: adiabatic_M4_cylinder_it00200.cas.h5, adiabatic_M4_cylinder_it00500.cas.h5, adiabatic_M4_cylinder_it02000.cas.h5, adiabatic_M4_cylinder_it05000.cas.h5, adiabatic_M4_cylinder_it09000.cas.h5
+  pauses (pause.flag): none
+  restarts / notes: restart from the free stream; a first attempt was lost at iteration 2000 when the driver process was suspended (PyFluent keepalive watchdog timeout); its partial files are in _aborted/A_adiabatic_medium_paused_at_2000
+  Fluent idle-timeout preference read from the session: 0 min
+  lowest free RAM seen at the checkpoints: 3959 MB
+
+History at key iterations (Cd, wall heat rate W/m)
+   2000: Cd 1.473505   Q_wall +1.142876e-13
+   5000: Cd 1.440796   Q_wall +9.143009e-13
+   7000: Cd 1.440316   Q_wall -6.857256e-13
+   8000: Cd 1.440284   Q_wall +9.143009e-13
+   9000: Cd 1.440270   Q_wall -8.000132e-13
+  range over the last 1000 iterations: Cd 1.440266 to 1.440293;  Q_wall -5.714380e-12 to +6.628681e-12
+  change over the last 1000 iterations, (max - min)/|last|: Cd 0.00185 %, wall heat rate not applicable (adiabatic, zero to round-off)   (criterion 0.1 %)
+  mean over the last 1000 iterations: Cd 1.440275, wall heat rate +6.000099e-14 W/m;  Cd crosses its mean 23 times (an oscillation with a period of about 87 iterations)
+  windows of 1000 iterations (mean, min to max, spread = (max - min)/|mean|):
+      8001-  9000: Cd 1.440275 (1.440266 to 1.440293, 0.0019 %)
+  most extension blocks allowed for this run: 5
+  extension blocks run after the planned iterations (second order, Courant 10): 0
+
+Final scaled residuals (as Fluent prints them)
+  continuity  1.475e-05   (minimum reached 1.317e-05)
+  x-velocity  1.196e-06   (minimum reached 3.322e-07)
+  y-velocity  6.862e-06   (minimum reached 2.488e-06)
+  energy      1.416e-05   (minimum reached 9.583e-06)
+
+Wall node values against the original fluent_wall.csv (same node order: yes)
+  pressure     max |difference| = 0.000e+00  (max |original| = 1.604e+03)
+  xwallshear   max |difference| = 0.000e+00  (max |original| = 7.830e+01)
+  ywallshear   max |difference| = 0.000e+00  (max |original| = 6.107e+01)
+  temperature  max |difference| = 0.000e+00  (max |original| = 9.264e+02)
+
+Residual trend: mean of the last 500 iterations / mean of the 500 before: continuity 0.995, x-velocity 0.997, y-velocity 0.997, energy 0.996
+Last 1000 iterations against the 1000 before: mean moved by 0.0017 %; spread ratio 0.418   (Cd)
+Run checks
+  PASS  settings all match the table (wall as specified for this run)
+  PASS  mesh check completed, no warning before the first iteration
+  PASS  history and residuals finite (no NaN)
+  PASS  last-1000 means stable to 0.05 %
+  PASS  oscillation not growing (spread ratio <= 1.1)
+  PASS  no warning or error line other than the automatic Courant reductions
+  PASS  residuals flat or falling (trend ratio <= 1.5)
+  PASS  final case and data on disk
+  GO for the next run: yes
+  reported separately, not a stop condition: 0.1 % steadiness criterion met; automatic Courant reductions 0
+
+Fluent processes left after exit: none
+ORIG before the run: ORIG UNCHANGED 303 files checked []
+ORIG after the run:  ORIG UNCHANGED 303 files checked []

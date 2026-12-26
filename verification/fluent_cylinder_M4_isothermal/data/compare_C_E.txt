@@ -1,0 +1,35 @@
+medium mesh, 300 K wall                                                   C  Roe-FDS                   E  AUSM
+iterations (end of run)                                                        14000                      9000
+Cd mean, 8001-9000                                                          1.388212                  1.388870
+heat rate mean, 8001-9000 [W/m]                                            -859.3139                 -869.1623
+Cd spread, 8001-9000 [% of mean]                                              0.4258                    0.0003
+heat rate spread, 8001-9000 [% of mean]                                       0.7207                    0.0010
+Cd mean, 10001-11000                                                        1.388178              not obtained
+heat rate mean, 10001-11000 [W/m]                                          -859.2438              not obtained
+Cd spread, 10001-11000 [% of mean]                                            0.4284              not obtained
+heat rate spread, 10001-11000 [% of mean]                                     0.7250              not obtained
+Cd mean, last 1000 of the run                                               1.388210                  1.388870
+heat rate mean, last 1000 [W/m]                                            -859.3091                 -869.1623
+Cd spread, last 1000 [% of last value]                                        0.4282                    0.0003
+heat rate spread, last 1000 [% of last value]                                 0.7328                    0.0010
+0.1 % steadiness criterion met                                                 False                      True
+wall snapshots (iterations)                                     14008-14096, 8 apart        9001-9012, 1 apart
+largest top/bottom difference of mean q [% of peak]                          24.6275                    0.0026
+  at theta [deg]                                                                10.5                       4.9
+  at 0.70 / 45 / 90 deg [% of peak]                         +2.855 / +2.270 / +0.195  +0.001 / +0.000 / -0.000
+symmetry check passed                                                          False                      True
+peak heating of the mean [W/m2]                                         -8.57160e+04              -8.15272e+04
+  at theta [deg]                                                              -14.06                     +0.00
+stagnation q, snapshot mean [W/m2]                                      -6.55989e+04              -8.15272e+04
+  min to max [W/m2]                                       -6.6313e+04 to -6.5025e+04-8.1527e+04 to -8.1527e+04
+shock standoff / R at -10 deg (end-of-run field)                             0.56233                   0.56603
+shock standoff / R at +0 deg (end-of-run field)                              0.56016                   0.55641
+shock standoff / R at +10 deg (end-of-run field)                             0.56967                   0.56612
+automatic Courant reductions, total                                                0                         0
+energy: wall + far-field flux report [W/m]                                  +15.7654                   +1.4681
+energy: wall + flow-rate integral [W/m]                                     +18.9038                   +4.6174
+end values: Cd pressure / viscous / total                 1.298031 / 0.090304 / 1.3883351.298614 / 0.090257 / 1.388870
+end value: wall heat rate [W/m]                                            -858.5990                 -869.1644
+final residuals cont / x / y / energy                     6.29e-04 2.12e-05 2.86e-04 9.66e-051.68e-04 2.44e-05 6.29e-05 5.80e-05
+wall time iterating [s]                                                         1775                      1048
+C's wall quantities are from its end (iteration 14000 + snapshots); no wall data of C exist at 11000 (checkpoint only, not readable without Fluent).
