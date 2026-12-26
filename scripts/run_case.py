@@ -14,7 +14,7 @@ from shocktube.cases import CASES
 from shocktube.exact import exact_solution
 from shocktube.fluxes import FLUXES
 from shocktube.reconstruction import LIMITERS
-from shocktube.solver import solve
+from shocktube.solver import INTEGRATORS, solve
 import house_style as hs
 from make_figures import VANLEER, exact, label_axes, plot_profiles, points, profile_axes, top_legend
 
@@ -28,12 +28,15 @@ def main():
     ap.add_argument("--cfl", type=float, default=None,
                     help="default 0.8 for first order, 0.5 for second order")
     ap.add_argument("--bc", default="transmissive", choices=["transmissive", "periodic"])
+    ap.add_argument("--time-integrator", default=None, choices=[*INTEGRATORS, "backward-euler"],
+                    help="default euler for first order, ssprk2 for second order")
     ap.add_argument("--plot", metavar="PATH", help="save an overlay plot vs. the exact solution")
     args = ap.parse_args()
 
     case = CASES[args.case]
     t0 = time.perf_counter()
-    res = solve(case, N=args.N, flux=args.flux, limiter=args.limiter, cfl=args.cfl, bc=args.bc)
+    res = solve(case, N=args.N, flux=args.flux, limiter=args.limiter, cfl=args.cfl, bc=args.bc,
+                time_integrator=args.time_integrator)
     runtime = time.perf_counter() - t0
     print(f"{case.description} | flux={args.flux} limiter={args.limiter} N={args.N}")
     print(f"  t = {res.t}, steps = {res.n_steps}, runtime = {runtime:.3f} s, "

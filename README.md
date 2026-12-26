@@ -171,6 +171,62 @@ Without the fix, Roe produces a jump about 5 times larger than the exact change 
 - **Positivity fallback.** In all 33 completed second-order runs (four cases × three fluxes × three limiters at N = 400, minus Roe on the 123 problem), including the strong blast, the reconstruction fallback triggered **zero** times. This is expected rather than lucky: the TVD condition $\phi \le \min(2r, 2)$ keeps every reconstructed face value between the neighboring cell averages, so positive data stay positive. The fallback is tested directly with forced inputs and remains as a safeguard for less constrained reconstructions such as WENO.
 - **Limiter side effect.** Each primitive variable is limited separately, so derived quantities such as $e = p/((\gamma-1)\rho)$ are not bounded. Superbee overshoots $e$ just behind the Sod contact by about 5% at N = 100 (visible in the figure at the top of this page).
 
+## Extension: implicit time stepping (backward Euler)
+
+SSP-RK2 is explicit: each step uses only known values, so the CFL number is limited to about 1. Backward Euler evaluates the fluxes at the new time level instead,
+
+$$
+\mathbf R(\mathbf U^{n+1}) = \mathbf U^{n+1}_i - \mathbf U^n_i + \frac{\Delta t}{\Delta x}\left(\mathbf F^{n+1}_{i+1/2} - \mathbf F^{n+1}_{i-1/2}\right) = 0,
+$$
+
+which allows much larger steps but means solving a nonlinear system at every one. The question here is what that costs and what it does to the shock. The answer on Sod: backward Euler never went unstable, but at the CFL number where it is as cheap as SSP-RK2, its error is 22 times larger.
+
+![Backward Euler at CFL 5 and 20 on Sod](figures/implicit_sod_profiles.png)
+
+*Backward Euler runs at CFL 20 without blowing up, but smears every wave (Sod, HLLC + van Leer, N = 400).*
+
+**Method** (`src/shocktube/implicit.py`). The flux, reconstruction and grid are those of the explicit solver, so only the time integration differs. Newton's method solves $\mathbf R = 0$ for the primitive variables to a relative residual of $10^{-10}$.
+
+- *Jacobian.* The derivatives of the numerical flux with respect to its left and right states come from one-sided differences of the flux function, so they work for all three fluxes and include the wave-speed estimates. They are chained with the derivatives of the limited MUSCL slopes. The physical flux has the exact Jacobian
+
+$$
+\mathbf A = \frac{\partial \mathbf F}{\partial \mathbf U} = \begin{bmatrix} 0 & 1 & 0\\ \tfrac12(\gamma-3)u^2 & (3-\gamma)u & \gamma-1\\ u\left[\tfrac12(\gamma-1)u^2 - H\right] & H-(\gamma-1)u^2 & \gamma u\end{bmatrix},
+$$
+
+  and the tests check that the left and right flux derivatives add up to it at equal states.
+- *Linear solve.* At first order a cell couples to one neighbour on each side, which gives a block-tridiagonal matrix with 3 × 3 blocks. With MUSCL it couples to two, and pairing the cells gives a block-tridiagonal matrix with 6 × 6 blocks. Block cyclic reduction solves both in O(N) operations, vectorized in NumPy.
+- *Large steps.* Newton starts from $\mathbf U^n$. If that is too far from the answer to converge, the step is first solved for a fraction of $\Delta t$, and that solution becomes the next starting guess.
+
+**Largest stable CFL.** A run counts as stable if it completes and the total variation of density stays within 5% of the exact value. SSP-RK2 is stable up to CFL 1.0, oscillates from 1.05, and fails with negative pressure at 1.4. Backward Euler has no limit in these tests: it completes all four test cases at every step size tried, up to one step for the whole run ([results/implicit_all_cases.md](results/implicit_all_cases.md)). That agrees with theory for scalar equations, where backward Euler is total-variation diminishing for any time step (Gottlieb, Shu & Tadmor, 2001, Lemma 6.1). The practical limit is Newton's method: without the fraction-of-a-step starting guess, some steps of the strong blast do not converge at CFL 4 and 5.
+
+| Time integration | CFL | Steps | Newton iterations per step | L1 error (rho) | Runtime (ms) | Cells across shock | Cells across contact |
+|---|---|---|---|---|---|---|---|
+| SSP-RK2 | 0.5 | 438 | - | 1.69e-03 | 267 | 3 | 9 |
+| SSP-RK2 | 1 | 219 | - | 2.50e-03 | 123 | 6 | 9 |
+| Backward Euler | 0.5 | 437 | 4.0 | 3.70e-03 | 5745 | 6 | 16 |
+| Backward Euler | 1 | 218 | 4.0 | 5.55e-03 | 3832 | 8 | 21 |
+| Backward Euler | 5 | 43 | 4.8 | 1.65e-02 | 818 | 37 | 53 |
+| Backward Euler | 20 | 10 | 6.6 | 3.74e-02 | 251 | merged | merged |
+| Backward Euler | 118 | 1 | 25.0 | 8.98e-02 | 97 | merged | merged |
+
+Sod, HLLC + van Leer, N = 400, one CPU core; timings on this shared machine vary between runs, once by 60%. "Merged" means the wave has spread into its neighbour or the boundary, so its width can't be counted. All CFL numbers: [results/implicit_sod_N400.md](results/implicit_sod_N400.md).
+
+**Shock smearing.** The shock covers 8 cells at CFL 1, 16 at CFL 2 and 37 at CFL 5, so its width grows in proportion to the time step, by 7–8 cells per unit of CFL. SSP-RK2 at CFL 0.5 needs 3. This is the first-order time error of backward Euler acting like added viscosity, and MUSCL can't remove it because it doesn't come from the grid. The large first steps also leave a small dip in density at the original diaphragm position, x = 0.5.
+
+![Error and run time against CFL number](figures/implicit_cost_error.png)
+
+*Backward Euler becomes as cheap as SSP-RK2 only near CFL 20, where its error is 22 times larger.*
+
+**Run time.** At the same CFL number of 0.5, backward Euler takes about 20 times as long as SSP-RK2 and has 2.2 times the error. The ratio depends on this NumPy implementation, and compiled code would shift it, but the error does not depend on it.
+
+For a moving shock, then, the explicit scheme is the better choice: following the shock already needs a CFL number near 1. Implicit stepping should pay off where the time step is limited by something that doesn't need to be resolved in time, such as thin viscous cells or the path to a steady state. That case isn't tested here.
+
+```bash
+python scripts/implicit_study.py                  # tables and both figures, about 1.5 min
+python scripts/implicit_study.py --figures-only   # redraw from the saved table, seconds
+python scripts/run_case.py --flux hllc --limiter vanleer --time-integrator backward-euler --cfl 5
+```
+
 ## Extension: supersonic flow over a cylinder (2D)
 
 The same building blocks (MUSCL reconstruction, approximate Riemann fluxes, SSP-RK2) are extended to two dimensions in `src/shocktube/blunt2d.py` to solve the **blunt-body problem**: a detached bow shock stands ahead of a circular cylinder, with a subsonic pocket at the nose and supersonic flow around the shoulders. This is the flow in my research on extending a strongly implicit method to supersonic blunt bodies, so this solver also serves as an independent reference for it.
@@ -313,19 +369,21 @@ src/shocktube/
   fluxes.py          Rusanov, Roe (+ Harten fix), HLLC
   reconstruction.py  MUSCL, limiters, positivity fallback
   solver.py          finite-volume loop, CFL, boundary conditions, forward Euler / SSP-RK2
+  implicit.py        backward Euler: flux Jacobians, Newton iteration, block-tridiagonal solver
   analysis.py        L1 error, observed order, discontinuity widths
   cases.py           test-case definitions
   blunt2d.py         2D Euler on the windward half of a cylinder (polar grid, HLL/HLLC, MUSCL)
   ns2d.py            2D laminar Navier-Stokes (and Euler) on a full O-grid, hybrid HLLC/HLL flux
   mms.py             manufactured solutions: exact source terms and ghost states, error norms
 scripts/             run_case.py, convergence.py, comparison.py, make_figures.py: 1D studies and figures
+                     implicit_study.py: backward Euler against SSP-RK2 on Sod
                      blunt_body.py: 2D Euler Mach sweep and grid study
                      cylinder_ns.py: Navier-Stokes runs, grid study, Fluent comparison, figures
                      export_fluent_mesh.py, cf_from_fluent_field.py: Fluent cross-check helpers
                      flow_field.py, house_style.py + house.mplstyle, legend_check.py: figure style and checks
                      build_studies_core.py: extracts the browser solver core for docs/studies.html
                      mms_order.py, gci.py: order-of-accuracy study and grid convergence index
-tests/               exact solver, conservation, fluxes, reconstruction, analysis, blunt2d, ns2d,
+tests/               exact solver, conservation, fluxes, reconstruction, implicit, analysis, blunt2d, ns2d,
                      test_browser_studies.cjs (Node tests of the browser model)
 verification/        fluent_cylinder_M4: Ansys Fluent run on the medium NS mesh
 docs/                the browser version (GitHub Pages)
@@ -356,3 +414,4 @@ Every figure is drawn with one house style (`scripts/house.mplstyle` plus `scrip
 - E. F. Toro, M. Spruce, W. Speares, "Restoration of the contact surface in the HLL-Riemann solver," *Shock Waves* 4, 25–34 (1994).
 - B. van Leer, "Towards the ultimate conservative difference scheme. V. A second-order sequel to Godunov's method," *J. Comput. Phys.* 32, 101–136 (1979).
 - S. Gottlieb, C.-W. Shu, "Total variation diminishing Runge–Kutta schemes," *Math. Comp.* 67, 73–85 (1998).
+- S. Gottlieb, C.-W. Shu, E. Tadmor, "Strong stability-preserving high-order time discretization methods," *SIAM Review* 43, 89–112 (2001).
