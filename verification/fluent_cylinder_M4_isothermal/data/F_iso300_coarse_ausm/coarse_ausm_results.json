@@ -1,0 +1,164 @@
+{
+ "run": "F",
+ "mesh": "coarse",
+ "wall_T": 300.0,
+ "cd_pressure": 1.2976575,
+ "cd_viscous": 0.090173809,
+ "cd_total": 1.3878313,
+ "force_total": 11.883181,
+ "iterations": 9000,
+ "wall_s": 813.4153447151184,
+ "cores": 4,
+ "Q_faces": -866.6852027537512,
+ "Q_nodes": -866.6852028428314,
+ "sign_ratio": -1.0000029388252396,
+ "q_stag_lin": -80485.5791196536,
+ "q_stag_fit": -80488.88981944305,
+ "q_stag_node": -80452.27675,
+ "q_stag_node_theta": -0.9944751381074848,
+ "q_abs_max": 80485.57912,
+ "q_asym_max": 68.63032999999996,
+ "Q_upper": -433.28067261947814,
+ "Q_lower": -433.4045301342731,
+ "T_adjacent_min": 300.533092,
+ "T_adjacent_max": 309.1915947,
+ "Q_wall": -866.6852028505289,
+ "Q_far": 867.7966382108716,
+ "Hflow_far": 872.1854049459071,
+ "mdot_far": -3.894994250880357e-07,
+ "H_sum_csv": 928.6621874824632,
+ "m_sum_csv": 6.0260892717892145e-05,
+ "hf_far_csv": 0.0,
+ "H_in_csv": 93552.02719946705,
+ "cells": 20453,
+ "stages": [
+  {
+   "first": 1,
+   "last": 200,
+   "scheme": "first-order-upwind",
+   "courant": 1,
+   "reductions": 0
+  },
+  {
+   "first": 201,
+   "last": 500,
+   "scheme": "first-order-upwind",
+   "courant": 2,
+   "reductions": 0
+  },
+  {
+   "first": 501,
+   "last": 2000,
+   "scheme": "first-order-upwind",
+   "courant": 5,
+   "reductions": 0
+  },
+  {
+   "first": 2001,
+   "last": 5000,
+   "scheme": "second-order-upwind",
+   "courant": 5,
+   "reductions": 0
+  },
+  {
+   "first": 5001,
+   "last": 9000,
+   "scheme": "second-order-upwind",
+   "courant": 10,
+   "reductions": 348
+  },
+  {
+   "first": 9001,
+   "last": 9120,
+   "scheme": "second-order-upwind",
+   "courant": 10,
+   "reductions": 11
+  }
+ ],
+ "reductions_total": 359,
+ "end_courant": 10,
+ "extra_courant": 10,
+ "cd_mean": 1.3879222713158899,
+ "Q_mean": -866.7880017639735,
+ "cd_mean_crossings": 30,
+ "windows": [
+  {
+   "last": 9000,
+   "cd_mean": 1.387922271315891,
+   "cd_min": 1.387781611383313,
+   "cd_max": 1.388081278684288,
+   "q_mean": -866.7880017639748,
+   "q_min": -867.0115745102637,
+   "q_max": -866.5878102201752
+  }
+ ],
+ "cd_change": 0.00021592487208457108,
+ "q_change": 0.0004889483386755598,
+ "extension_blocks": 0,
+ "cd_last_min": 1.387781611383313,
+ "cd_last_max": 1.388081278684288,
+ "q_last_min": -867.0115745102637,
+ "q_last_max": -866.5878102201752,
+ "q_stag_snap_mean": -80487.76724131171,
+ "q_stag_snap_min": -80499.33953964263,
+ "q_stag_snap_max": -80480.1423396336,
+ "q_stag_fit_snap_mean": -80492.40682423796,
+ "q_stag_fit_snap_min": -80505.17757430079,
+ "q_stag_fit_snap_max": -80483.16130474585,
+ "Q_snap_mean": -866.8145069006827,
+ "Q_snap_min": -866.9667813008579,
+ "Q_snap_max": -866.7003501369511,
+ "asym_mean_max_pct": 0.009693707007559237,
+ "asym_mean_max_theta": 57.6795576416427,
+ "asym_t0": 1.9889501912111602,
+ "asym_at_pct": [
+  0.000538785807522427,
+  -0.0009144973765870173,
+  0.0008685851337718336
+ ],
+ "upper_lower_mean_pct": 0.0009859043067816345,
+ "snap_spacing": 10,
+ "snap_courant": 10,
+ "snap_first": 9001,
+ "snap_last": 9120,
+ "continuity_jump": 2.8868266039872026e-06,
+ "continuity_step": 2.2725735238093847e-05,
+ "q_peak_mean": 80487.76724166666,
+ "symmetry_ok": true,
+ "mean_drift": [
+  2.2343416591968085e-06,
+  1.1196325024284547e-06
+ ],
+ "spread_ratio": [
+  1.0094779435654038,
+  1.034533874480034
+ ],
+ "conv_ok": true,
+ "go": true,
+ "residuals": {
+  "continuity": 0.00014286,
+  "x-velocity": 1.2573e-05,
+  "y-velocity": 4.1485e-05,
+  "energy": 5.9923e-05
+ },
+ "residual_trend": [
+  0.9961153071510087,
+  0.996719240715405,
+  0.9991299351563235,
+  0.9955023748858237
+ ],
+ "checks": {
+  "settings all match the table (wall as specified for this run)": true,
+  "mesh check completed, no warning before the first iteration": true,
+  "history and residuals finite (no NaN)": true,
+  "last-1000 means stable to 0.05 %": true,
+  "oscillation not growing (spread ratio <= 1.1)": true,
+  "no warning or error line other than the automatic Courant reductions": true,
+  "residuals flat or falling (trend ratio <= 1.5)": true,
+  "final case and data on disk": true,
+  "mean heat flux symmetric top/bottom (largest difference 0.0097 % of peak, limit 1 %)": true
+ },
+ "warnings": 348,
+ "pauses": [],
+ "priority": "BelowNormal"
+}

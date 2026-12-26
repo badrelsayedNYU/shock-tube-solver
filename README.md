@@ -380,12 +380,14 @@ scripts/             run_case.py, convergence.py, comparison.py, make_figures.py
                      blunt_body.py: 2D Euler Mach sweep and grid study
                      cylinder_ns.py: Navier-Stokes runs, grid study, Fluent comparison, figures
                      export_fluent_mesh.py, cf_from_fluent_field.py: Fluent cross-check helpers
+                     heat_flux_from_fluent.py, heat_flux_figures.py: wall heating from the Fluent runs (in progress)
                      flow_field.py, house_style.py + house.mplstyle, legend_check.py: figure style and checks
                      build_studies_core.py: extracts the browser solver core for docs/studies.html
                      mms_order.py, gci.py: order-of-accuracy study and grid convergence index
 tests/               exact solver, conservation, fluxes, reconstruction, implicit, analysis, blunt2d, ns2d,
                      test_browser_studies.cjs (Node tests of the browser model)
 verification/        fluent_cylinder_M4: Ansys Fluent run on the medium NS mesh
+                     fluent_cylinder_M4_isothermal: Fluent runs with a 300 K wall, heat flux against Lees (in progress)
 docs/                the browser version (GitHub Pages)
 ```
 

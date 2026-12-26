@@ -1,0 +1,91 @@
+Isothermal 300 K wall, laminar Mach 4, Re_D 1000 cylinder: grid study, AUSM flux (all numbers from the *_results.json files)
+sources: coarse_ausm: F_iso300_coarse_ausm\coarse_ausm_results.json; medium_ausm: E_iso300_medium_ausm\medium_ausm_results.json; fine_ausm: G_iso300_fine_ausm\fine_ausm_results.json
+
+quantity                                           coarse_ausm       medium_ausm         fine_ausm
+cells                                                    20453             40960             81812
+iterations                                                9000              9000              9000
+extension blocks                                             0                 0                 0
+Cd pressure                                           1.297657          1.298614          1.299254
+Cd viscous                                            0.090174          0.090257          0.090204
+Cd total                                              1.387831          1.388870          1.389458
+wall heat rate [W/m]                             -8.666852e+02     -8.691644e+02     -8.676705e+02
+Cd total, mean of last 1000                           1.387922          1.388870          1.389470
+wall heat rate, mean of last 1000 [W/m]          -8.667880e+02     -8.691623e+02     -8.676850e+02
+Cd min, last 1000                                     1.387782          1.388867          1.389457
+Cd max, last 1000                                     1.388081          1.388872          1.389491
+heat rate min, last 1000 [W/m]                   -8.670116e+02     -8.691663e+02     -8.677085e+02
+heat rate max, last 1000 [W/m]                   -8.665878e+02     -8.691580e+02     -8.676705e+02
+Cd mean crossings, last 1000                                30               145                 1
+stagnation q, snapshot mean [W/m2]               -8.048777e+04     -8.152716e+04     -8.059450e+04
+stagnation q, snapshot min [W/m2]                -8.049934e+04     -8.152731e+04     -8.059450e+04
+stagnation q, snapshot max [W/m2]                -8.048014e+04     -8.152691e+04     -8.059450e+04
+stagnation q even fit, snapshot mean             -8.049241e+04     -8.155961e+04     -8.059916e+04
+snapshot spacing [iterations]                               10                 1                10
+snapshot Courant number                                     10                10                10
+asymmetry of mean q, largest [% of peak]                0.0097            0.0026            0.0000
+  at theta [deg]                                          57.7               4.9             136.7
+symmetry check (mean q, 1 % of peak) passed               True              True              True
+automatic Courant reductions, total                        359                 0                 0
+last-1000 mean moved, Cd [-]                          2.23e-06          2.39e-07          5.39e-05
+spread ratio last/previous 1000, Cd                      1.009             0.875             0.233
+stagnation q, faces to theta=0 [W/m2]            -8.048558e+04     -8.152705e+04     -8.059450e+04
+stagnation q, even fit |theta|<=10 [W/m2]        -8.048889e+04     -8.155949e+04     -8.059916e+04
+stagnation q, nearest node [W/m2]                -8.045228e+04     -8.152705e+04     -8.059450e+04
+  that node's theta [deg]                              -0.9945           +0.0000           +0.0000
+largest |q| on the wall [W/m2]                    8.048558e+04      8.152802e+04      8.059450e+04
+Cd change, last 1000 [-]                             2.159e-04         3.452e-06         2.383e-05
+heat-rate change, last 1000 [-]                      4.889e-04         9.551e-06         4.378e-05
+wall time iterating [s]                                    813              1048              1467
+cores                                                        4                 4                 4
+farfield flux report [W/m]                       +8.677966e+02     +8.706325e+02     +8.686692e+02
+farfield flow-rate integral of H [W/m]           +8.721854e+02     +8.737817e+02     +8.708829e+02
+net mass flow farfield [kg/(s m)]                   -3.895e-07        +3.045e-07        +1.230e-07
+max |q(+theta) - q(-theta)| [W/m2]                   6.863e+01         4.765e+00         2.550e-04
+heat rate upper half [W/m]                       -4.332807e+02     -4.345848e+02     -4.338352e+02
+heat rate lower half [W/m]                       -4.334045e+02     -4.345795e+02     -4.338352e+02
+CSV face sum of heat flux [W/m]                  -8.666852e+02     -8.691644e+02     -8.676705e+02
+CSV node trapezoid [W/m]                         -8.666852e+02     -8.691644e+02     -8.676705e+02
+Fluent total / k dT/dn estimate                        -1.0000           -1.0000           -1.0000
+final residual continuity                            1.429e-04         1.676e-04         3.783e-07
+final residual x-velocity                            1.257e-05         2.441e-05         5.776e-10
+final residual y-velocity                            4.149e-05         6.294e-05         7.057e-09
+final residual energy                                5.992e-05         5.803e-05         2.082e-08
+all run checks pass                                       True              True              True
+
+Top/bottom asymmetry of the snapshot-mean heat flux, q(+theta) - q(-theta), % of the peak |q|, at the first faces either side of 0 / 45 / 90 deg
+  coarse_ausm 1.99 deg: +0.0005 %;  45 deg: -0.0009 %;  90 deg: +0.0009 %
+  medium_ausm 0.70 deg: +0.0008 %;  45 deg: +0.0001 %;  90 deg: -0.0001 %
+  fine_ausm 0.50 deg: +0.0000 %;  45 deg: +0.0000 %;  90 deg: +0.0000 %
+
+Automatic Courant reductions per stage (first-last iteration, Courant number: count)
+  coarse_ausm 1-200 C1: 0; 201-500 C2: 0; 501-2000 C5: 0; 2001-5000 C5: 0; 5001-9000 C10: 348; 9001-9120 C10: 11
+  medium_ausm 1-200 C1: 0; 201-500 C2: 0; 501-2000 C5: 0; 2001-5000 C5: 0; 5001-9000 C10: 0; 9001-9012 C10: 0
+  fine_ausm 1-200 C1: 0; 201-500 C2: 0; 501-2000 C5: 0; 2001-5000 C5: 0; 5001-9000 C10: 0; 9001-9120 C10: 0
+
+Energy balance: wall heat rate + far-field number (0 would be exact conservation), in W/m and as % of |wall heat rate|
+  run A (adiabatic, wall heat rate -8.0e-13 W/m): flux report +2.3156 W/m; flow-rate integral +3.9686 W/m   <- the level these reports reach with no wall heat at all
+  coarse_ausm flux report: +1.1114 W/m = +0.1282 %;  flow-rate integral: +5.5002 W/m = +0.6346 %;  the two far-field numbers differ by -4.3888 W/m = -0.5064 %
+  medium_ausm flux report: +1.4681 W/m = +0.1689 %;  flow-rate integral: +4.6174 W/m = +0.5312 %;  the two far-field numbers differ by -3.1492 W/m = -0.3623 %
+  fine_ausm flux report: +0.9987 W/m = +0.1151 %;  flow-rate integral: +3.2124 W/m = +0.3702 %;  the two far-field numbers differ by -2.2138 W/m = -0.2551 %
+
+Observed order and GCI (refinement ratio sqrt(2) = 1.4142; from the cell counts the ratios are 1.4151 and 1.4133)
+  Cd and heat rate: means of the last 1000 iterations; stagnation heat flux: means of the 12 wall snapshots.
+  'wobble' = max - min over the same window; a grid difference smaller than the wobble is not resolved by a single snapshot.
+  Cd total                               coarse +1.387922e+00, medium +1.388870e+00, fine +1.389470e+00
+                                         p = 1.317; Richardson value +1.390508e+00; GCI fine 0.0934 %, GCI medium 0.1474 %; asymptotic check GCI_medium/(r^p GCI_fine) = 1.0004   (coarse-medium -9.475630e-04, medium-fine -6.003310e-04)
+                                         wobble: coarse 2.997e-04, medium 4.794e-06, fine 3.312e-05;  |coarse-medium| / largest wobble = 3.2, |medium-fine| / largest wobble = 2.0
+  wall heat rate [W/m]                   coarse -8.667880e+02, medium -8.691623e+02, fine -8.676850e+02
+                                         not valid: non-monotonic (coarse-medium +2.374328e+00, medium-fine -1.477315e+00 have opposite signs)
+                                         wobble: coarse 4.238e-01, medium 8.301e-03, fine 3.799e-02;  |coarse-medium| / largest wobble = 5.6, |medium-fine| / largest wobble = 3.5
+  stagnation q, faces to theta=0 [W/m2]  coarse -8.048777e+04, medium -8.152716e+04, fine -8.059450e+04
+                                         not valid: non-monotonic (coarse-medium +1.039393e+03, medium-fine -9.326559e+02 have opposite signs)
+                                         wobble: coarse 1.920e+01, medium 3.915e-01, fine 0.000e+00;  |coarse-medium| / largest wobble = 54.1, |medium-fine| / largest wobble = 48.6
+  stagnation q, even fit [W/m2]          coarse -8.049241e+04, medium -8.155961e+04, fine -8.059916e+04
+                                         not valid: non-monotonic (coarse-medium +1.067200e+03, medium-fine -9.604458e+02 have opposite signs)
+                                         wobble: coarse 2.202e+01, medium 2.624e-01, fine 0.000e+00;  |coarse-medium| / largest wobble = 48.5, |medium-fine| / largest wobble = 43.6
+  For reference, the same from the single end-of-run values (not means):
+  Cd total                               coarse +1.387831e+00, medium +1.388870e+00, fine +1.389458e+00: p = 1.647; Richardson value +1.390220e+00; GCI fine 0.0686 %, GCI medium 0.1215 %; asymptotic check GCI_medium/(r^p GCI_fine) = 1.0004   (coarse-medium -1.039100e-03, medium-fine -5.871000e-04)
+  Cd pressure                            coarse +1.297657e+00, medium +1.298614e+00, fine +1.299254e+00: p = 1.160; Richardson value +1.300547e+00; GCI fine 0.1244 %, GCI medium 0.1861 %; asymptotic check GCI_medium/(r^p GCI_fine) = 1.0005   (coarse-medium -9.563000e-04, medium-fine -6.398000e-04)
+  Cd viscous                             coarse +9.017381e-02, medium +9.025658e-02, fine +9.020385e-02: not valid: non-monotonic (coarse-medium -8.276600e-05, medium-fine +5.272900e-05 have opposite signs)
+  wall heat rate                         coarse -8.666852e+02, medium -8.691644e+02, fine -8.676705e+02: not valid: non-monotonic (coarse-medium +2.479156e+00, medium-fine -1.493881e+00 have opposite signs)
+  stagnation q (faces to theta=0)        coarse -8.048558e+04, medium -8.152705e+04, fine -8.059450e+04: not valid: non-monotonic (coarse-medium +1.041468e+03, medium-fine -9.325421e+02 have opposite signs)
