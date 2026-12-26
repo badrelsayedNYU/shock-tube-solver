@@ -38,9 +38,7 @@ def first_cell_flux(grid, field, t_wall=T_WALL):
     d, k = cKDTree(np.c_[field["x"], field["y"]] / R_M).query(np.c_[grid.xc[0], grid.yc[0]])
     if d.max() > 1e-3:
         raise ValueError(f"Fluent cells do not match this mesh (offset {d.max():.1e} R)")
-    xf, yf = (0.5 * (a[0, 1:] + a[0, :-1]) for a in (grid.xn, grid.yn))
-    nx, ny = grid.Si[:, 0] / np.hypot(*grid.Si[:, 0])
-    dn = ((grid.xc[0] - xf) * nx + (grid.yc[0] - yf) * ny) * R_M
+    dn = n.wall_normal_distance(grid) * R_M
     T = field["temperature"][k]
     th = np.degrees(0.5 * (grid.theta_nodes[1:] + grid.theta_nodes[:-1]))
     return th, field["pressure"][k], conductivity(0.5 * (T + t_wall)) * (T - t_wall) / dn
