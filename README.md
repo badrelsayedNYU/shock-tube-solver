@@ -189,9 +189,9 @@ which allows much larger steps but means solving a nonlinear system at every one
 
 - *Jacobian.* The derivatives of the numerical flux with respect to its left and right states come from one-sided differences of the flux function, so they work for all three fluxes and include the wave-speed estimates. They are chained with the derivatives of the limited MUSCL slopes. The physical flux has the exact Jacobian
 
-$$
+```math
 \mathbf A = \frac{\partial \mathbf F}{\partial \mathbf U} = \begin{bmatrix} 0 & 1 & 0\\ \tfrac12(\gamma-3)u^2 & (3-\gamma)u & \gamma-1\\ u\left[\tfrac12(\gamma-1)u^2 - H\right] & H-(\gamma-1)u^2 & \gamma u\end{bmatrix},
-$$
+```
 
   and the tests check that the left and right flux derivatives add up to it at equal states.
 - *Linear solve.* At first order a cell couples to one neighbour on each side, which gives a block-tridiagonal matrix with 3 × 3 blocks. With MUSCL it couples to two, and pairing the cells gives a block-tridiagonal matrix with 6 × 6 blocks. Block cyclic reduction solves both in O(N) operations, vectorized in NumPy.
