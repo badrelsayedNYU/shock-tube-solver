@@ -1,0 +1,5 @@
+run,mesh,scheme,cells,usable,asymmetry_pct_of_peak,asymmetry_at_deg,q0_W_m2,p0_Pa,wall_heat_rate_W_m,two_way_largest_pct,two_way_nose_pct,cfd_over_lees_15deg_pct,cfd_over_lees_30deg_pct,cfd_over_lees_45deg_pct,cfd_over_lees_60deg_pct,cfd_over_lees_75deg_pct,cfd_over_lees_90deg_pct
+medium_ausm,medium,AUSM,40960,True,0.00240674,4.21875,81527.2,1612.9,869.164,-0.799038,-0.798964,-0.165658,-0.0991487,0.426775,1.532,3.58488,7.24782
+coarse_roe,coarse,Roe-FDS,20453,True,0.00924498,38.7845,80019.5,1601.52,862.047,,,-0.875243,-0.719931,-0.249352,0.857899,2.66995,6.05311
+medium_roe,medium,Roe-FDS,40960,False,24.4631,11.25,65598.9,1569.2,858.599,,,-10.3797,-15.3548,-15.3966,-14.4378,-12.5803,-9.40699
+fine_roe,fine,Roe-FDS,81812,True,2.80369e-07,136.243,80608.1,1609.72,867.533,,,-0.165032,0.00166363,0.380554,1.39946,3.47541,7.16299
