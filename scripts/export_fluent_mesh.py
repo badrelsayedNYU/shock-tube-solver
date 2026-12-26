@@ -101,10 +101,12 @@ def main():
     ap.add_argument("--ni", type=int, default=160)
     ap.add_argument("--nj", type=int, default=256)
     ap.add_argument("--h1", type=float, default=0.004)
+    ap.add_argument("--growth", type=float, default=1.06, help="wall-normal growth ratio")
+    ap.add_argument("--hmax", type=float, default=None, help="largest radial cell in units of R (solver default if omitted)")
     ap.add_argument("--radius-m", type=float, default=0.005)
     ap.add_argument("--out", default="cylinder_M4.msh")
     a = ap.parse_args()
-    grid = ns2d.make_full_grid(a.ni, a.nj, h1=a.h1)
+    grid = ns2d.make_full_grid(a.ni, a.nj, h1=a.h1, growth=a.growth, hmax=a.hmax)
     n = write_fluent_msh(grid, Path(a.out), a.radius_m)
     print(f"wrote {a.out}: {n[0]} nodes, {n[1]} cells, {n[2]} faces")
 
