@@ -341,12 +341,7 @@ def make_figures():
     kw = dict(ls="none", marker="o", ms=3.2, mfc="white", mec="black", mew=0.8, markevery=2,
               label="Fluent (medium mesh)")
     axs[0, 0].plot(wall["theta"][up], wall["Cp"][up], **kw)
-    axs[0, 1].plot(wall["theta"][up], wall["Cf"][up], **dict(kw, label="Fluent, as reported"))
-    # the same Fluent solution with this solver's wall-shear formula (scripts/cf_from_fluent_field.py)
-    cff = np.genfromtxt(FLUENT / "cf_from_fluent_field.csv", delimiter=",", names=True)
-    cff = np.sort(cff[cff["theta_deg"] >= 0], order="theta_deg")
-    axs[0, 1].plot(cff["theta_deg"], cff["Cf_from_Fluent_velocity_field"], ls="none", marker="x", ms=4,
-                   mew=1.0, color="black", markevery=6, label="Fluent, from its velocity field")
+    axs[0, 1].plot(wall["theta"][up], wall["Cf"][up], **kw)
     sel = axis["x"] < -1.0
     axs[1, 0].plot(axis["x"][sel] / 2, axis["p"][sel], **dict(kw, markevery=3))
     if euler is not None:
@@ -407,9 +402,7 @@ def make_figures():
     a2.plot(th[up], Cf[up], color=hs.TOL_MUTED["indigo"], lw=2.2, label="This solver")
     fu = wall["theta"] >= 0
     a2.plot(wall["theta"][fu], wall["Cf"][fu], ls="none", marker="o", ms=6, mfc="white", mec="black",
-            mew=1.2, markevery=4, label="Fluent, as reported")
-    a2.plot(cff["theta_deg"], cff["Cf_from_Fluent_velocity_field"], ls="none", marker="x", ms=7, mew=1.6,
-            color="black", markevery=6, label="Fluent, from its\nvelocity field")
+            mew=1.2, markevery=4, label="Ansys Fluent")
     a2.axhline(0, color="black", lw=0.8)
     a2.set(xlabel="Angle from stagnation point (deg)", ylabel="Skin friction $C_f$", xlim=(0, 180))
     a2.legend(loc="upper right", fontsize=hs.current().font_pt - 3, handlelength=1.2, borderaxespad=0.3)

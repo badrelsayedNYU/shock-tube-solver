@@ -15,9 +15,9 @@ Lengths in units of the cylinder radius R. Angles are measured from the stagnati
 
 | Case | Cells | Standoff Δ/R | Separation (deg) | Recirculation L/R | C_d | C_d pressure | C_d friction |
 |---|---|---|---|---|---|---|---|
-| This solver, coarse | 20453 | 0.617 | 158.4 | 0.526 | 1.424 | 1.306 | 0.118 |
-| This solver, medium | 40960 | 0.619 | 158.1 | 0.539 | 1.427 | 1.309 | 0.118 |
-| This solver, fine | 81812 | 0.619 | 158.1 | 0.545 | 1.428 | 1.310 | 0.118 |
+| This solver, coarse | 20453 | 0.617 | 158.4 | 0.526 | 1.437 | 1.306 | 0.131 |
+| This solver, medium | 40960 | 0.619 | 158.1 | 0.539 | 1.440 | 1.309 | 0.131 |
+| This solver, fine | 81812 | 0.619 | 158.1 | 0.545 | 1.441 | 1.310 | 0.131 |
 | Fluent, medium mesh | 40960 | 0.618 | 158.2 | 0.536 | 1.440 | 1.309 | 0.131 |
 
 The grids refine by √2 in each direction. Standoff, separation angle and drag change by less than 0.3 % from medium to fine. The recirculation length is the slowest quantity to converge (0.526, 0.539, 0.545), and its Richardson estimate is about 0.55 R.
@@ -27,39 +27,32 @@ On the same mesh, this solver and Fluent agree as follows:
 - **Separation angle:** within 0.1°.
 - **Recirculation length:** within 0.6 %.
 - **Pressure drag:** to three decimals.
-- **Total drag:** within 0.9 %.
+- **Friction drag:** within 0.2 %.
+- **Total drag:** within 0.1 %.
 
 The Euler solution on the same grid has a standoff of 0.540 R, against 0.517 from Billig's inviscid correlation. Viscosity thickens the shock layer at this Reynolds number, which moves the bow shock out to 0.62 R.
 
 The full table, with iteration counts and run times, is in [results/ns_cylinder/summary.md](../../results/ns_cylinder/summary.md). The figures are `figures/ns_cylinder_*.png`.
 
-## Skin friction: why Fluent reports about 11 % more friction drag
+## Skin friction
 
-The one quantity that differs is skin friction. Fluent's reported wall shear is higher than this solver's between about 30° and 110°, by up to 15 % at the peak. Its integrated friction drag is 0.131, against 0.118 here.
+The skin friction follows the values Fluent reports to within 0.7 % between 30° and 110°, where it is largest, and to within 0.6 % of its peak value at every angle.
 
-The two flow solutions themselves agree. On the shared mesh:
-- the wall temperatures match within 0.3 % at every angle, so the viscosity at the wall is the same;
-- the near-wall tangential velocities in Fluent's exported cell field match this solver's, cell by cell, within about 0.2 %.
-
-`scripts/cf_from_fluent_field.py` takes Fluent's own first-cell velocity and temperature and applies this solver's wall-shear formula, τ = μ(T) u_t / d_n:
+`scripts/cf_from_fluent_field.py` makes a second check. It takes Fluent's own first-cell velocity and temperature and applies this solver's wall-shear formula, τ = μ(T) u_t / d_n, where d_n is the distance from the wall to the first cell centre along the wall normal:
 
 | Angle (deg) | C_f, this solver | C_f from Fluent's velocity field | C_f as Fluent reports it |
 |---|---|---|---|
-| 10 | 0.0307 | 0.0306 | 0.0310 |
-| 30 | 0.0720 | 0.0716 | 0.0782 |
-| 55 | 0.0884 | 0.0886 | 0.1021 |
-| 90 | 0.0709 | 0.0709 | 0.0792 |
-| 130 | 0.0347 | 0.0346 | 0.0360 |
-| 150 | 0.0085 | 0.0085 | 0.0087 |
-| **Friction C_d** | **0.1179** | **0.1179** | **0.1312** |
+| 10 | 0.0311 | 0.0311 | 0.0310 |
+| 30 | 0.0787 | 0.0783 | 0.0782 |
+| 55 | 0.1020 | 0.1023 | 0.1021 |
+| 90 | 0.0794 | 0.0793 | 0.0792 |
+| 130 | 0.0361 | 0.0360 | 0.0360 |
+| 150 | 0.0086 | 0.0086 | 0.0087 |
+| **Friction C_d** | **0.1313** | **0.1313** | **0.1312** |
 
-Fluent's own velocity field therefore gives this solver's skin friction and friction drag to within 0.5 %.
+The last row integrates C_f round the wall. Fluent's own force report gives 0.1315.
 
-The gap therefore lies in how Fluent evaluates the wall shear it reports, not in the flow. The most likely cause is Fluent's own wall-gradient reconstruction (least-squares, cell-based), combined with the node averaging in the exported wall values. On this stretched O-grid, that need not equal the plain first-cell difference.
-
-A second-order wall gradient in this solver changes its C_f by under 1 %, and C_f does not move across the three grids. The difference is therefore not a resolution error on this side either.
-
-**Status:** the flow solutions agree. The exact formula behind Fluent's reported wall shear on this mesh has not been reproduced, so the cause above is a likely explanation, not a confirmed one.
+**Correction.** Earlier versions of this page gave a friction C_d of 0.118, 11 % below Fluent's, and put the gap down to how Fluent evaluates wall shear. The error was in this solver's post-processing. `wall_distributions` divided by the straight-line distance from the wall face to the first cell centre instead of the distance along the wall normal. The grid lines lean up to 30° from the normal, so C_f came out up to 13 % low. `cf_from_fluent_field.py` used the same distance, so it repeated the error instead of exposing it. The flow solution was not affected, because the solver's viscous flux already used the normal distance. `tests/test_ns2d.py` now checks that C_f equals the wall shear in that flux.
 
 ## Reproducing
 
@@ -70,6 +63,7 @@ python scripts/cf_from_fluent_field.py         # the skin-friction check above
 ```
 
 Run notes:
-- **Coarse grid:** it stopped at its 200,000-iteration cap without meeting the steady-state test. Over its last 20,000 iterations it settled into a small oscillation: C_d 1.423 to 1.426, standoff 0.615 to 0.617 R, L/R 0.523 to 0.527, and separation steady at 158.4°. The table gives its final values.
+- **Coarse grid:** it stopped at its 200,000-iteration cap without meeting the steady-state test. Over its last 20,000 iterations it settled into a small oscillation: C_d varying by 0.004, standoff 0.615 to 0.617 R, L/R 0.523 to 0.527, and separation steady at 158.4°. The table gives its final values.
+- **C_d histories:** the `*_monitor.csv` files (and the histories inside the `.npz` files) were logged during the runs, before the skin-friction correction above, so their C_d is about 0.013 too low. The tables are computed from the saved fields and are correct.
 - **Fine grid:** the run was restarted once from its checkpoint, at iteration 358,000. The residual plot marks the restart.
 - **Where the files are:** the Fluent case and data files are not in git. They are kept on the author's desktop (see RUN_NOTES.md).

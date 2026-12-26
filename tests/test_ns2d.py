@@ -100,6 +100,19 @@ def test_adiabatic_no_slip_wall_fluxes(grid):
     assert np.all(Gi[0] == 0.0)
 
 
+def test_skin_friction_matches_the_wall_viscous_flux(grid):
+    """Cf must be the shear stress the solver itself applies at the wall, also where the grid lines
+    lean away from the wall normal."""
+    gas = n.Gas(4.0, 100.0)
+    W = _linear_state(grid, a=0.3, c=0.1, T0=1.0, Ty=0.02)
+    Gi, _ = n.viscous_flux_terms(W, grid, gas, n.visc_geometry(grid))
+    th, _, Cf, _ = n.wall_distributions(n.NSResult(grid, W, gas, 0, np.array([]), True))
+    t = np.deg2rad(th)
+    ds = np.hypot(grid.Si[0, 0], grid.Si[1, 0])
+    tau = (Gi[1, 0] * np.sin(t) + Gi[2, 0] * np.cos(t)) / ds
+    assert np.allclose(Cf * 0.5 * gas.M_inf**2, tau, rtol=1e-10, atol=1e-14)
+
+
 def test_drag_of_uniform_pressure_is_zero(grid):
     gas = n.Gas(4.0, None)
     W = np.broadcast_to(b.freestream(4.0)[:, None, None], (4,) + grid.shape).copy()
