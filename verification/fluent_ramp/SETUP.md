@@ -1,0 +1,77 @@
+# Laminar compression ramps in Ansys Fluent (in progress)
+
+Can Fluent predict laminar shock-induced separation, and what should `shocktube.ns2d` match once it has a ramp grid?
+No results yet: this file fixes the setup before the runs.
+
+## Cases
+
+| Quantity | `carter` | `holden` |
+|---|---|---|
+| Published by | Carter, [NASA TR R-385](https://ntrs.nasa.gov/api/citations/19720019661/downloads/19720019661.pdf) (computation) | Holden and Moselle, [ARL 70-0002](https://apps.dtic.mil/sti/pdfs/AD0706135.pdf) (experiment) |
+| Mach number | 3.0 | 14.1 |
+| Ramp angle | 10° | 18° |
+| Re_L, on the plate length L | 16,800 | 1.04e5 |
+| Plate length L | 0.061 m | 0.439 m |
+| Free-stream temperature | 216.7 K | 72.2 K |
+| Wall temperature | 606.7 K (free-stream stagnation temperature) | 297.2 K |
+| Free-stream pressure | 275.124 Pa | 10.0090 Pa |
+| Free-stream speed | 885.229 m/s | 2401.56 m/s |
+| Free-stream density | 4.42372e-3 kg/m³ | 4.83025e-4 kg/m³ |
+| Dynamic pressure | 1733.28 Pa | 1392.92 Pa |
+| Outlet pressure (inviscid wedge) | 565.238 Pa | 342.638 Pa |
+
+Pressure and density follow from M, T, Re_L and L. `ramp_cases.json` holds every value in full.
+
+## Assumptions
+
+- Carter's report gives no plate length, only Re_L. L = 0.061 m is my choice; it doesn't change the non-dimensional result.
+- The two Holden temperatures come from Hung and MacCormack's paper, whose scanned text labels 535 °R as the free stream and 130 °R as
+  stagnation. That can't be right at Mach 14.1, so I read them as wall and free stream. Still to be confirmed on the page images.
+- Air is a calorically perfect gas (γ = 1.4, c_p = 1004.5 J/(kg K)). At Mach 14.1 the stagnation temperature is 2943 K for this gas.
+- The flow is 2D, laminar and steady. The experiment has a finite span.
+
+## Meshes
+
+```
+python scripts/export_ramp_mesh.py --out-dir <folder>
+```
+
+| Mesh | Cells | Along the wall × normal |
+|---|---|---|
+| coarse | 37,500 | 300 × 125 |
+| medium | 75,225 | 425 × 177 |
+| fine | 150,000 | 600 × 250 |
+
+All are far below the Student limit of 1,048,576 cells. One stretching law per case is sampled at three densities, so the
+refinement is uniform (ratio 1.41 per step). x runs from -0.10 to 2.0 L (`carter`) and -0.077 to 1.859 L (`holden`, Hung and MacCormack's extent).
+
+Zones: `farfield` (inlet and top), `upstream` (symmetry), `plate` and `ramp` (walls), `outlet`, `fluid`.
+
+## Solver settings
+
+- 2D, double precision, density-based implicit, steady, laminar, energy on. Operating pressure 0 Pa.
+- Flux: AUSM for both cases. Roe-FDS gave a false lopsided nose heat flux on the medium cylinder mesh.
+- Least-squares gradients; second-order upwind after the first-order start.
+- Air as in [the cylinder case](../fluent_cylinder_M4/SETUP.md): R = 287.0 J/(kg K), Sutherland viscosity, conductivity expression for Pr = 0.72.
+- `farfield`: pressure far field at the free stream, flow along +x. `plate` and `ramp`: no slip, fixed wall temperature.
+- `outlet`: pressure outlet at the inviscid wedge pressure, which acts only where the boundary layer is subsonic. Backflow temperature: the wall temperature.
+- Start from the free stream. First order to 2,000 iterations at Courant 1, 2, 5; then second order at Courant 5, then 10. For `holden` start at Courant 0.5.
+
+## Done when
+
+- The separation and reattachment points move less than 0.001 L over the last 2,000 iterations, and total wall heat (`holden`) and drag change less than 0.1 %.
+- The top boundary still holds the free stream (no shock reaches it).
+
+## Acceptance checks
+
+- `carter`: separation at x/L = 0.84 to 0.89 and reattachment at 1.13 to 1.22, the range of six computations in Table 7 of [Vila-Pérez et al. (2020)](https://arxiv.org/pdf/2009.06396).
+- Grid uncertainty (GCI) of the separation length 5 % or less.
+- Skin friction and heat flux ahead of the interaction within 5 % of flat-plate theory scaled with the run's own wall pressure.
+- `holden`: wall pressure, skin friction and heat flux plotted against the measured data, with the digitizing error stated.
+
+## Outputs
+
+`data/<case>_<level>_wall.csv`, wall faces of `plate` and `ramp`: x_m, y_m, p_Pa, tau_x_Pa, tau_y_Pa, q_W_m2 (positive into the wall).
+`scripts/ramp_from_fluent.py` turns them into separation length, wall curves, the flat-plate check and the grid study.
+
+Case and data files stay on the desktop in `D:\ANSYS Hub\CFD\ShockTubeSolver_ramp`, not in git.

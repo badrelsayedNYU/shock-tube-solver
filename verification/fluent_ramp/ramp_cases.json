@@ -1,0 +1,86 @@
+{
+  "carter": {
+    "M": 3.0,
+    "T_inf_K": 216.7,
+    "T_wall_K": 606.7,
+    "Re_L": 16800.0,
+    "L_m": 0.061,
+    "angle_deg": 10.0,
+    "T_stag_K": 606.7599999999999,
+    "U_inf_m_s": 885.229088993352,
+    "rho_inf_kg_m3": 0.004423723084866976,
+    "p_inf_Pa": 275.12416744482334,
+    "mu_inf_Pa_s": 1.42188398654116e-05,
+    "q_inf_Pa": 1733.2822549023872,
+    "p_outlet_Pa": 565.2376928441078,
+    "shock_angle_deg": 27.382757451065245,
+    "meshes": {
+      "coarse": {
+        "file": "ramp_carter_coarse.msh",
+        "cells": 37500,
+        "nx": 300,
+        "ny": 125,
+        "first_cell_at_corner_over_L": 0.0003816740077947955,
+        "dx_at_corner_over_L": 0.0029168237604154656
+      },
+      "medium": {
+        "file": "ramp_carter_medium.msh",
+        "cells": 75225,
+        "nx": 425,
+        "ny": 177,
+        "first_cell_at_corner_over_L": 0.0002675390950059598,
+        "dx_at_corner_over_L": 0.0020449314572857924
+      },
+      "fine": {
+        "file": "ramp_carter_fine.msh",
+        "cells": 150000,
+        "nx": 600,
+        "ny": 250,
+        "first_cell_at_corner_over_L": 0.0001884292738884887,
+        "dx_at_corner_over_L": 0.0014425427506823407
+      }
+    }
+  },
+  "holden": {
+    "M": 14.1,
+    "T_inf_K": 72.2,
+    "T_wall_K": 297.2,
+    "Re_L": 104000.0,
+    "L_m": 0.439,
+    "angle_deg": 18.0,
+    "T_stag_K": 2943.0163999999995,
+    "U_inf_m_s": 2401.5557764915643,
+    "rho_inf_kg_m3": 0.0004830248903704854,
+    "p_inf_Pa": 10.008951963322975,
+    "mu_inf_Pa_s": 4.896585804558239e-06,
+    "q_inf_Pa": 1392.9158178797688,
+    "p_outlet_Pa": 342.6380130419789,
+    "shock_angle_deg": 22.650613293494516,
+    "meshes": {
+      "coarse": {
+        "file": "ramp_holden_coarse.msh",
+        "cells": 37500,
+        "nx": 300,
+        "ny": 125,
+        "first_cell_at_corner_over_L": 0.00012238653933364083,
+        "dx_at_corner_over_L": 0.002418817785952543
+      },
+      "medium": {
+        "file": "ramp_holden_medium.msh",
+        "cells": 75225,
+        "nx": 425,
+        "ny": 177,
+        "first_cell_at_corner_over_L": 8.550295763306343e-05,
+        "dx_at_corner_over_L": 0.001696145378435876
+      },
+      "fine": {
+        "file": "ramp_holden_fine.msh",
+        "cells": 150000,
+        "nx": 600,
+        "ny": 250,
+        "first_cell_at_corner_over_L": 6.008022197514462e-05,
+        "dx_at_corner_over_L": 0.0011951205278319943
+      }
+    }
+  }
+}
