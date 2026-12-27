@@ -24,9 +24,10 @@ Pressure and density follow from M, T, Re_L and L. `ramp_cases.json` holds every
 
 ## Assumptions
 
-- Carter's report gives no plate length, only Re_L. L = 0.061 m is my choice; it doesn't change the non-dimensional result.
-- The two Holden temperatures come from Hung and MacCormack's paper, whose scanned text labels 535 °R as the free stream and 130 °R as
-  stagnation. That can't be right at Mach 14.1, so I read them as wall and free stream. Still to be confirmed on the page images.
+- Carter's report gives Re_L but no plate length. L = 2.4 in (0.061 m) and T = 390 °R are the values
+  [Hung and MacCormack (1976)](https://ntrs.nasa.gov/api/citations/19980193210/downloads/19980193210.pdf) list for the same case. L doesn't change the non-dimensional result.
+- The `holden` conditions are those Hung and MacCormack list for the experiment (page 478): M = 14.1, Re_L = 1.04e5, T = 130 °R, wall 535 °R, L = 1.44 ft.
+  Their free-stream speed, 7,880 ft/s, matches the one here within 0.02 %. I could not open the experimental report itself, because the DTIC server refuses the download.
 - Air is a calorically perfect gas (γ = 1.4, c_p = 1004.5 J/(kg K)). At Mach 14.1 the stagnation temperature is 2943 K for this gas.
 - The flow is 2D, laminar and steady. The experiment has a finite span.
 
@@ -65,9 +66,12 @@ Zones: `farfield` (inlet and top), `upstream` (symmetry), `plate` and `ramp` (wa
 ## Acceptance checks
 
 - `carter`: separation at x/L = 0.84 to 0.89 and reattachment at 1.13 to 1.22, the range of six computations in Table 7 of [Vila-Pérez et al. (2020)](https://arxiv.org/pdf/2009.06396).
+  Both are where the skin friction changes sign. Carter's own figures disagree on reattachment: skin friction crosses zero at about 1.22 (Fig. 19), but the
+  pressure plot marks it at about 1.31 (Fig. 17). The table and this check use the zero crossing.
 - Grid uncertainty (GCI) of the separation length 5 % or less.
 - Skin friction and heat flux ahead of the interaction within 5 % of flat-plate theory scaled with the run's own wall pressure.
-- `holden`: wall pressure, skin friction and heat flux plotted against the measured data, with the digitizing error stated.
+- `holden`: wall pressure, skin friction and heat flux plotted against the measured data as replotted in Fig. 7 of Hung and MacCormack, with the digitizing error stated.
+  Their coefficients are defined differently from the usual ones: C_p = p_wall/(½ρu²), not a difference, and c_f = τ/(ρu²), without the ½.
 
 ## Outputs
 
