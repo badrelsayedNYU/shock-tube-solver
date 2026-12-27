@@ -71,7 +71,10 @@ Zones: `farfield` (inlet and top), `upstream` (symmetry), `plate` and `ramp` (wa
 - Grid uncertainty (GCI) of the separation length 5 % or less.
 - Skin friction and heat flux ahead of the interaction within 5 % of flat-plate theory scaled with the run's own wall pressure.
 - `holden`: wall pressure, skin friction and heat flux plotted against the measured data as replotted in Fig. 7 of Hung and MacCormack, with the digitizing error stated.
-  Their coefficients are defined differently from the usual ones: C_p = p_wall/(½ρu²), not a difference, and c_f = τ/(ρu²), without the ½.
+  `holden_18deg_measured.csv` holds those points, converted to p/p∞, c_f = τ/(½ρu²) and C_H, against distance along the wall. Reading error: about ±2 pixels, or
+  0.007 L, 3 % in pressure, 3.5 % in heat transfer and 7e-5 in c_f. The scan is slightly tilted, so pressures on the ramp may read up to 6 % low.
+  The figure's coefficients carry no ½: c_f = τ/(ρu²), as the paper says, and C_p = p/(ρu²). The paper's text prints a ½ for C_p, but only the form without it puts
+  the figure's free-stream line at p/p∞ = 1.
 
 ## Outputs
 
