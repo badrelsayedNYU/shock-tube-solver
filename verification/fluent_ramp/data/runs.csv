@@ -1,0 +1,4 @@
+case,level,cells,steps,settled,separation_x_over_L,reattachment_x_over_L,cd_pressure_minus_p_inf,cd_friction,wall_heat_W_per_m,mass_imbalance_over_inflow,energy_imbalance_over_wall_heat,residual_continuity,residual_x-velocity,residual_y-velocity,residual_energy,separation_moved_last_2000_over_L,reattachment_moved_last_2000_over_L,cd_moved_last_2000_percent,wall_heat_moved_last_2000_percent,peak_cpu_C
+carter,coarse,37500,7500,yes,0.864992,1.18409,0.026004,0.0114412,-117.118,3.47137e-08,-0.0142808,3.3386e-08,2.0629e-09,8.0788e-09,3.085e-09,0.000383534,0.000552677,0.0435541,0.0296179,84.85
+carter,medium,75225,9000,yes,0.864626,1.18447,0.0260133,0.0114412,-117.116,2.1954e-07,-0.0142858,2.2005e-07,8.3316e-09,4.1452e-08,1.3832e-08,0.000416913,0.000615717,0.0496443,0.0377826,83.85
+carter,fine,150000,11500,yes,0.864551,1.18452,0.0260195,0.0114474,-117.11,8.36687e-07,-0.0141927,9.0873e-07,2.0977e-08,1.3091e-07,3.9525e-08,0.000495281,0.000755734,0.0624069,0.0524148,84.85
