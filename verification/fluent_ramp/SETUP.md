@@ -1,29 +1,7 @@
 # Laminar compression ramps in Ansys Fluent (in progress)
 
 Can Fluent predict laminar shock-induced separation, and what should `shocktube.ns2d` match once it has a ramp grid?
-The Mach 3 runs are finished; the Mach 14.1 runs are still settling. This file fixed the setup before the runs.
-
-## Mach 3 results (in progress)
-
-![Mach 3 wall pressure and skin friction against Carter](carter_wall.png)
-
-| Check | Result | |
-|---|---|---|
-| Separation, published 0.84 to 0.89 | 0.865 L | pass |
-| Reattachment, published 1.13 to 1.22 | 1.185 L | pass |
-| Mesh effect on both points, coarse to fine | below 0.001 L, as small as the drift left in the runs, so no order or GCI is quoted | pass |
-| Skin friction ahead of the ramp within 5 % of flat-plate theory | 10.3 % above | **fail** |
-| Heat flux ahead of the ramp within 5 % of flat-plate theory | 2.7 % | pass |
-
-The skin-friction check fails because the theory was too simple, not because of the mesh or the solver. The wall pressure falls along the plate, and
-flat-plate theory leaves out what that does to the friction. Marching the laminar boundary-layer equations with Fluent's own wall pressure agrees
-with Fluent within 1.1 % in skin friction and 0.9 % in heat flux over the same stretch (0.3 L to 0.52 L).
-
-![Skin friction ahead of the ramp against the two theories](carter_plate_check.png)
-
-- On the ramp, Carter's pressure is up to 7 % above Fluent's. Fluent's peak, 2.066 p∞, is within 1 % of the inviscid wedge value, 2.054 p∞.
-- The wall is hotter than the flow next to it, so heat leaves the wall everywhere: 117.1 W per metre of width in total.
-- The energy balance misses by 1.4 % of the wall heat on every mesh. The cause isn't known.
+This file fixed the setup before the runs. The results are in [README.md](README.md).
 
 ## Cases
 

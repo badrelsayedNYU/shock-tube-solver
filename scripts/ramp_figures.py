@@ -4,9 +4,11 @@
     python scripts/ramp_figures.py         # writes the PNGs next to them
 
 carter_wall.png         Mach 3, 10 deg: wall pressure and skin friction against Carter's computation
+holden_wall.png         Mach 14.1, 18 deg: wall pressure, skin friction and heat flux against the measurements
 carter_plate_check.png  Mach 3 plate ahead of the ramp: Fluent's skin friction against two theories
 """
 import csv
+import json
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -71,6 +73,44 @@ def carter_wall():
     hs.save(fig, FOLDER / "carter_wall", "web")
 
 
+def holden_wall():
+    row, runs = summary("holden")["fine"], {m: read(f"holden_{m}_wall_nondim.csv") for m in LEVELS}
+    angle = np.radians(json.loads((FOLDER / "ramp_cases.json").read_text())["holden"]["angle_deg"])
+    along = lambda x: np.where(x > 1, 1 + (x - 1) / np.cos(angle), x)      # the data are plotted along the wall
+    x, v = published("holden_18deg_measured.csv", "cf", "x_wall_over_L")
+    i = np.flatnonzero(v < 0)[0]
+    measured = x[i] - v[i] * (x[i] - x[i - 1]) / (v[i] - v[i - 1])
+    fig, axes = plt.subplots(3, 1, sharex=True, figsize=hs.figsize("web", aspect=1.3))
+    hs.title(fig, "Mach 14.1, 18° ramp: Fluent follows the measured rise on the ramp but separates earlier,\n"
+                  f"at {float(row['separation']):.2f} of the plate length against about {measured:.2f} measured (in progress)")
+    names = (("p_over_pinf", 1, hs.axis_label("Wall pressure", r"p/p_\infty", "dimensionless")),
+             ("cf", 1e3, hs.axis_label("Skin friction", r"10^3\,c_f", "dimensionless")),
+             ("ch", 1e3, hs.axis_label("Heat flux", r"10^3\,C_H", "dimensionless")))
+    for ax, (key, scale, label) in zip(axes, names):
+        for m in LEVELS:
+            ax.plot(along(runs[m]["x_over_L"]), scale * runs[m][key], color=MAIN if m == "fine" else hs.GREY,
+                    lw=(1.6 if m == "fine" else 0.6) * plt.rcParams["lines.linewidth"], zorder=3 if m == "fine" else 2)
+        x, v = published("holden_18deg_measured.csv", key, "x_wall_over_L")
+        ax.plot(x, scale * v, "o", mfc="white", mec=hs.REFERENCE, zorder=4)
+        ax.axvline(1, color=hs.GREY, lw=0.6, ls=":")
+        ax.set_ylabel(label)
+    top, mid, low = axes
+    for ax, ticks in ((top, (2, 5, 10, 20, 50)), (low, (0.5, 1, 2, 5, 10))):
+        ax.set_yscale("log")
+        ax.set_yticks(ticks, [f"{t:g}" for t in ticks])
+        ax.minorticks_off()
+    top.set_ylim(1.5, 90)
+    top.text(1.30, 12, "Fluent, fine mesh\n(thin grey: coarse and medium)", color=MAIN, ha="left", va="top", bbox=BOX)
+    top.text(1.02, 19, "Holden and Moselle,\nmeasured", color=hs.REFERENCE, ha="right", va="bottom", bbox=BOX)
+    mid.axhline(0, color=hs.GREY, lw=0.6)
+    mid.set_ylim(-3, 17)
+    mid.text(0.99, 14, "ramp starts", color=hs.GREY, ha="right", va="center", bbox=BOX)
+    low.set_ylim(0.3, 16)
+    low.set_xlim(0.4, 1.9)
+    low.set_xlabel(hs.axis_label("Distance along the wall from the leading edge", "s/L", "dimensionless"))
+    hs.save(fig, FOLDER / "holden_wall", "web")
+
+
 def carter_plate_check():
     row, a = summary("carter")["fine"], read("carter_fine_wall_nondim.csv")
     x, end = a["x_over_L"], 0.6 * float(row["separation"])
@@ -98,4 +138,5 @@ def carter_plate_check():
 if __name__ == "__main__":
     hs.use("web")
     carter_wall()
+    holden_wall()
     carter_plate_check()
