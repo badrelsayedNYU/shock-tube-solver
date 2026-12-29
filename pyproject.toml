@@ -17,7 +17,7 @@ Homepage = "https://badrelsayednyu.github.io/shock-tube-solver/"
 Source = "https://github.com/badrelsayedNYU/shock-tube-solver"
 
 [project.optional-dependencies]
-dev = ["pytest>=8"]
+dev = ["pytest>=8", "scipy>=1.11"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
