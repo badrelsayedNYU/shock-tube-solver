@@ -48,6 +48,9 @@ refinement is uniform (ratio 1.41 per step). x runs from -0.10 to 2.0 L (`carter
 
 Zones: `farfield` (inlet and top), `upstream` (symmetry), `plate` and `ramp` (walls), `outlet`, `fluid`.
 
+`scripts/run_ramp_fluent.py` runs the cases, with the meshes in `<folder>/meshes`: `python scripts/run_ramp_fluent.py <folder> selftest`, `run <case> <mesh>` or `all`.
+The Mach 14.1 runs went past the script's default 21,000 iterations, until separation and reattachment moved less than 5e-4 L over 2,000.
+
 ## Solver settings
 
 - 2D, double precision, density-based implicit, steady, laminar, energy on. Operating pressure 0 Pa.
